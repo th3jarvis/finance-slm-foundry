@@ -23,15 +23,15 @@ mlx = [
     "safetensors",
     "huggingface_hub",
 ]
-# GRPO and ATOD on an NVIDIA GPU with TRL, vLLM and PEFT.
+# GRPO and ATOD on an NVIDIA GPU with TRL, vLLM and PEFT, pinned to the versions the published runs used.
 gpu = [
     "torch",
-    "transformers",
+    "transformers==5.20.2",
     "accelerate",
     "datasets",
-    "peft",
-    "trl",
-    "vllm>=0.33.0; sys_platform == 'linux'",
+    "peft==0.22.0",
+    "trl==1.20.0",
+    "vllm==0.33.0; sys_platform == 'linux'",
     "safetensors",
     "huggingface_hub",
 ]
