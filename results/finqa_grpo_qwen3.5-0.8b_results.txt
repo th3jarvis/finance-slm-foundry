@@ -1,0 +1,2 @@
+FinQA dev grpo08: 66/100 correct (66.0%), unparsed 0
+FinQA test grpo08: 174/300 correct (58.0%), unparsed 0

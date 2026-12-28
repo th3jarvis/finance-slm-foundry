@@ -28,7 +28,7 @@ The idea of a small typed-decision model with soft labels was inspired by [mrm84
 
 ## FinQA
 
-Scored on the first 100 dev questions and the first 300 test questions, thinking off, up to 400 new tokens, a 1% relative tolerance. The bar is the base Qwen3.5-4B.
+Scored on the first 100 dev questions and the first 300 test questions, thinking off, up to 400 new tokens, a 1% relative tolerance, with MLX on Apple Silicon. The first bar was the base Qwen3.5-4B; the second, after moving to the smaller model, was the base Qwen3.5-0.8B.
 
 | Model | Dev /100 | Test /300 | Total /400 |
 | --- | --- | --- | --- |
@@ -37,12 +37,18 @@ Scored on the first 100 dev questions and the first 300 test questions, thinking
 | 4B, self-distilled (round 1) | 69 | 208 | 277 |
 | 4B, distilled from `gpt-6-luna` answers | 64 | 190 | 254 |
 | Phi-4-mini-instruct base | 57 | 178 | 235 |
+| **0.8B, GRPO** | 66 | 174 | **240** |
+| **0.8B, single-turn ATOD from Qwen3.5-9B** | 65 | 172 | **237** |
 | Qwen3.5-0.8B base | 58 | 145 | 203 |
 | 0.8B, distilled from `gpt-6-luna` answers | 15 | 60 | 75 |
 | 4B, first supervised fine-tune | 37 | | |
-| 0.8B, single-turn ATOD from the 4B base | 11 | | |
+| 0.8B, single-turn ATOD from the 4B base, on the Mac | 11 | | |
 
-Nothing beat the base model. What the failures taught:
+Nothing beat the 4B base. On the 0.8B, reinforcement learning on a rented A100 did: **GRPO took Qwen3.5-0.8B from 203 to 240 (+37)**, getting 59 questions newly right and 22 newly wrong against the base (two-sided sign test p < 0.0001), and ATOD with Qwen3.5-9B as the teacher reached 237 (59 gained, 25 lost). On these questions the teacher signal did not beat plain GRPO. The adapters are published at [bha6kar/Qwen3.5-0.8B-finqa-grpo](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-grpo) and [bha6kar/Qwen3.5-0.8B-finqa-atod](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-atod); scores are in [`results/finqa_grpo_qwen3.5-0.8b_results.txt`](results/finqa_grpo_qwen3.5-0.8b_results.txt) and [`results/finqa_atod_qwen3.5-0.8b_results.txt`](results/finqa_atod_qwen3.5-0.8b_results.txt).
+
+What the runs taught:
+
+- **Check that a merge changed the weights.** `PeftModel.merge_and_unload` silently merged nothing for Qwen3.5: TRL trains on the multimodal class, whose layer names differ from the text-only class `AutoModelForCausalLM` loads. The first scores of both GPU runs were therefore the base model, and identical to each other. `finslm` now merges directly and fails on any unmatched module.
 
 - **Teacher distillation copies style, not skill.** The teacher's visible answers were short (median about 150 characters against about 630 for the student), so the students learnt to drop their working and lost accuracy.
 - **Self-distillation holds level but does not climb.** Training on the base model's own correct answers stays within a few points of base.
@@ -117,10 +123,12 @@ Every evaluation writes `outputs/<prefix>_<label>.jsonl`; dev scores print as `F
 | 4B, self-distilled (round 1) | `finslm distill self configs/finqa/distill-self-round1-qwen3.5-4b.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-self-round1.yaml`; evaluate with `--adapter outputs/finqa_distill_adapter --label distill` |
 | 4B, self-distilled (round 2) | `finslm distill self configs/finqa/distill-self-qwen3.5-4b.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-self-round2.yaml`; evaluate with `--adapter outputs/finqa_distill_v2_adapter --label distill_v2` |
 | 4B and 0.8B distilled from `gpt-6-luna` | `finslm distill teacher configs/finqa/distill-teacher-gpt-6-luna.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-teacher-gpt-6-luna.yaml` (or `qwen3.5-0.8b-teacher-gpt-6-luna.yaml`); evaluate with `--label teacher_luna` (or the 0.8B config and `--label small_luna`) |
-| 0.8B, single-turn ATOD | `finslm train atod-mlx configs/finqa/atod-mlx-qwen3.5-0.8b.yaml`; `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --adapter outputs/finqa_atod_adapter --label atod` |
+| 0.8B, GRPO (A100) | `finslm train grpo configs/finqa/grpo-qwen3.5-0.8b.yaml`; `finslm merge` the adapter; `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --model <merged> --label grpo08` (and `--split test`) |
+| 0.8B, ATOD from Qwen3.5-9B (A100) | `finslm train atod configs/finqa/atod-qwen3.5-0.8b.yaml`; then merge and evaluate as above with `--label atod08` |
+| 0.8B, single-turn ATOD on the Mac | `finslm train atod-mlx configs/finqa/atod-mlx-qwen3.5-0.8b.yaml`; `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --adapter outputs/finqa_atod_adapter --label atod` |
 | 4B fine-tunes on Foundry | `finslm deploy foundry configs/foundry/finqa-sft-qwen3.5-4b.yaml` and `configs/foundry/finqa-self-round1-qwen3.5-4b.yaml` |
 
-The GPU runs (`configs/finqa/grpo-qwen3.5-4b.yaml`, `atod-qwen3.5-4b.yaml`, `atod-qwen3.5-0.8b.yaml`) and the MLX GRPO run (`configs/finqa/grpo-mlx-qwen3.5-4b.yaml`) have no results in this README yet.
+The 4B GPU runs (`configs/finqa/grpo-qwen3.5-4b.yaml`, `atod-qwen3.5-4b.yaml`) were stopped early in favour of the 0.8B, and the MLX GRPO run (`configs/finqa/grpo-mlx-qwen3.5-4b.yaml`) was too slow on the Mac, so they have no results.
 
 ## Development
 

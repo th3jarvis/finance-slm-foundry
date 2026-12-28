@@ -6,6 +6,7 @@ import argparse
 import sys
 from collections.abc import Callable
 from importlib import import_module
+from pathlib import Path
 
 from finslm import __version__
 from finslm.config import load_config
@@ -75,8 +76,12 @@ def deploy_foundry(args):
 
 def merge(args):
     cfg = load_config(args.config)
-    base = args.base_model or cfg["base_model_hf"]
-    _call("finslm.merge", "merge_adapter")(base, args.adapter or cfg["adapter_dir"], args.output or cfg["merged_dir"])
+    adapter, out = args.adapter or cfg["adapter_dir"], args.output or cfg["merged_dir"]
+    # TRL and PEFT save adapter_model.safetensors and name their base model; MLX saves adapters.safetensors.
+    if (Path(adapter) / "adapter_model.safetensors").exists():
+        _call("finslm.merge", "merge_peft_adapter")(adapter, out)
+        return
+    _call("finslm.merge", "merge_adapter")(args.base_model or cfg["base_model_hf"], adapter, out)
 
 
 def _config_arg(p: argparse.ArgumentParser, example: str) -> None:
@@ -157,7 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
     _config_arg(p, "configs/foundry/decision-qwen3.5-0.8b.yaml")
     p.set_defaults(func=deploy_foundry)
 
-    p = groups.add_parser("merge", help="fold an MLX LoRA adapter into Hugging Face weights")
+    p = groups.add_parser("merge", help="fold an MLX or PEFT LoRA adapter into Hugging Face weights")
     _config_arg(p, "configs/foundry/decision-qwen3.5-0.8b.yaml")
     p.add_argument("--base-model", help="Hugging Face base model (default: base_model_hf in the config)")
     p.add_argument("--adapter", help="adapter directory (default: adapter_dir in the config)")
