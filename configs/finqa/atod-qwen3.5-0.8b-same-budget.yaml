@@ -1,0 +1,7 @@
+# The 0.8B ATOD run on the same budget as the GRPO run: the same 1,200 questions and 300 steps. The anneal schedule is
+# unchanged, so kappa and rho reach their end values at step 120 as before.
+extends: atod-qwen3.5-0.8b.yaml
+run_dir: outputs/atod-qwen3.5-0.8b-same-budget
+train_questions: 1200
+grpo_args:
+  max_steps: 300
