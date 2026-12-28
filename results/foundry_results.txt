@@ -1,0 +1,1 @@
+FinQA dev foundry (A100_80GB, GlobalManagedCompute): 30/100 correct (30.0%), unparsed 1, median latency 0.88 s, provisioning 17.8 min, scoring 1.4 min, {'route': '/openai/v1', 'thinking_off': False}

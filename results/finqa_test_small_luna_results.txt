@@ -1,0 +1,1 @@
+FinQA test small_luna: 60/300 correct (20.0%), unparsed 0

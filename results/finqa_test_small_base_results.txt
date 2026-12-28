@@ -1,0 +1,1 @@
+FinQA test small_base: 145/300 correct (48.3%), unparsed 7

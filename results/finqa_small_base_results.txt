@@ -1,0 +1,1 @@
+FinQA dev small_base: 58/100 correct (58.0%), unparsed 2
