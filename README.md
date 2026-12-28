@@ -20,6 +20,10 @@ The data is synthetic: a teacher model (`gpt-6-luna`) writes varied records for 
 
 Per workflow, the tuned 0.8B model scores 87% on card transactions, 77% on supplier invoices, 82% on expense claims and 80% on earnings updates. The tuned adapters are published at [bha6kar/Qwen3.5-0.8B-finance-decision](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finance-decision) and [bha6kar/Phi-4-mini-finance-decision](https://huggingface.co/bha6kar/Phi-4-mini-finance-decision).
 
+### Deployed on Microsoft Foundry
+
+The tuned Qwen3.5-0.8B model was merged, registered on Microsoft Foundry with bring-your-own-weights, deployed on managed compute (one A100 80GB) and asked all 1,600 test questions through the live endpoint, reading the option probabilities from the returned log-probabilities. It scored **81.6% question accuracy** (81.7% locally), 47.3% whole-record accuracy (47.8% locally) and an ECE of 0.016, with a median of 0.17 s per request. The deployment and model version were deleted afterwards. Soft loss is not comparable with the local figure, because options outside the 20 returned log-probabilities count as zero. See [`results/foundry_results_decision_qwen.txt`](results/foundry_results_decision_qwen.txt). Phi-4-mini is not in Foundry's catalogue of base models for bring-your-own-weights, so that adapter is published on Hugging Face only.
+
 The idea of a small typed-decision model with soft labels was inspired by [mrm8488/Qwen3.5-0.8B-ft-decision-8k](https://huggingface.co/mrm8488/Qwen3.5-0.8B-ft-decision-8k); the data, workflows and training code here are separate.
 
 ## FinQA
@@ -61,7 +65,7 @@ Qwen3.5 mixes full attention with gated delta (linear attention) layers. The fus
 | `distill_finqa.py`, `teacher_finqa.py` | Self-distillation and teacher distillation data |
 | `atod_mlx.py`, `grpo_mlx.py` | On-policy distillation and GRPO in MLX |
 | `grpo/train_grpo.py` | GRPO with TRL and vLLM for a single A100 |
-| `foundry_run.py` | Merge, register, deploy on Foundry, score the live endpoint, delete |
+| `foundry_run.py` | Merge, register, deploy on Foundry, score the live endpoint (FinQA or decision), delete |
 | `config/` | All settings |
 
 ## Running it
@@ -72,7 +76,7 @@ uv run python decision/train.py
 uv run python decision/evaluate.py outputs/decision_adapter tuned
 ```
 
-`decision/generate.py` needs `OPENAI_API_KEY`. `foundry_run.py` needs `uv sync --extra azure`, an Azure CLI login and `AZURE_SUBSCRIPTION_ID`; it creates billable resources and deletes them at the end.
+`decision/generate.py` needs `OPENAI_API_KEY`. `foundry_run.py` needs `uv sync --extra azure`, an Azure CLI login, `AZURE_SUBSCRIPTION_ID` and optionally `AZURE_RESOURCE_GROUP`, with `FOUNDRY_CONFIG=config/foundry_decision.yaml` for the decision model; it creates billable resources and deletes them at the end.
 
 ## Licence
 
