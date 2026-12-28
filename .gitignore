@@ -5,3 +5,7 @@ outputs/
 data/*
 !data/decision/
 .env
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
