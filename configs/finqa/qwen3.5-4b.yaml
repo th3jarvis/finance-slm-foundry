@@ -1,0 +1,3 @@
+# Qwen3.5-4B, the FinQA bar to beat: base scores, worked-step data and the 4B fine-tunes.
+extends: base.yaml
+model: mlx-community/Qwen3.5-4B-bf16

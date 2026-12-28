@@ -1,6 +1,6 @@
 # Finance decision model: a small model reads a finance record and answers typed questions with probabilities.
+# Settings shared by every student model; the per-model files extend this one. Paths are relative to the repository root.
 teacher_model: gpt-6-luna
-student_model: mlx-community/Qwen3.5-0.8B-bf16
 data_dir: data/decision
 seed: 42
 concurrency: 8
@@ -10,6 +10,15 @@ test_per_workflow: 100
 # Several independent annotations per record are pooled into a soft label, so the model learns disagreement too.
 annotators: 3
 label_smoothing: 0.02
+# Cache of every teacher call (finslm prepare decision); --pilot writes to its own cache.
+cache_dir: outputs/decision
+pilot_cache_dir: outputs/decision_pilot
+# Each record batch asks for one of these case mixes, in turn.
+record_mixes:
+  - mostly routine, everyday cases with one or two borderline ones
+  - a balanced mix of clearly fine, borderline and clearly problematic cases
+  - mostly borderline or ambiguous cases where reasonable analysts could disagree
+  - several clearly problematic cases mixed with routine ones
 workflows:
   card_transactions:
     describe: >-
@@ -50,12 +59,9 @@ workflows:
       one_offs_material: {type: noul, options: ["no", "yes"]}
       credit_risk: {type: score, options: [low, medium, high]}
 # Student training: LoRA, soft-label loss on the option letters, best epoch kept by validation loss.
-adapter_dir: outputs/decision_adapter
 num_layers: 16
 lora_parameters: { rank: 16, scale: 20.0, dropout: 0.0 }
-learning_rate: 2.0e-5
 epochs: 2
-batch_size: 1
-grad_accumulation: 8
 val_fraction: 0.1
 ece_bins: 10
+output_dir: outputs

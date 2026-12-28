@@ -1,0 +1,7 @@
+# Microsoft Phi-4-mini-instruct (3.8B) student, trained in batches of 16 at a higher learning rate.
+extends: base.yaml
+model: microsoft/Phi-4-mini-instruct
+adapter_dir: outputs/decision_phi_adapter
+learning_rate: 5.0e-5
+batch_size: 16
+grad_accumulation: 1

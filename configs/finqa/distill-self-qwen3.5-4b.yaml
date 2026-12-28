@@ -1,0 +1,11 @@
+# Self-distillation, round 2: train on the base model's own correct answers instead of FinQA's terse programs.
+extends: qwen3.5-4b.yaml
+distill_dir: data/finqa_distill_v2
+distill_raw: outputs/finqa_distill_raw.jsonl
+distill_batch: 16
+# Questions the base model gets wrong greedily are retried with sampling, keeping one correct answer each.
+distill_samples: 4
+distill_temperature: 0.7
+distill_top_p: 0.95
+distill_samples_raw: outputs/finqa_distill_samples.jsonl
+distill_train_examples: 2400

@@ -1,0 +1,5 @@
+# Distilled from gpt-6-luna answers (finslm distill teacher configs/finqa/distill-teacher-gpt-6-luna.yaml).
+extends: base.yaml
+model: mlx-community/Qwen3.5-4B-bf16
+data: data/finqa_teacher_luna
+adapter_path: outputs/finqa_teacher_luna_adapter

@@ -1,0 +1,26 @@
+# GRPO on one A100 with TRL and colocated vLLM: reward the model for reaching the FinQA reference answer, then merge
+# and score base and tuned on the dev and test eval sets. Ran on the vllm/vllm-openai:v0.33.0 image, the same vLLM
+# release as the Foundry Qwen3.5-4B A100 template.
+extends: base.yaml
+model: Qwen/Qwen3.5-4B
+run_dir: outputs/grpo-qwen3.5-4b
+train_questions: 1200
+format_reward: 0.1
+eval_base: true
+grpo_args:
+  learning_rate: 1.0e-5
+  max_steps: 300
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 4
+  num_generations: 8
+  max_completion_length: 400
+  beta: 0.0
+  bf16: true
+  gradient_checkpointing: true
+  use_vllm: true
+  vllm_mode: colocate
+  chat_template_kwargs: { enable_thinking: false }
+  logging_steps: 10
+  save_steps: 100
+  report_to: none
+lora: { r: 16, lora_alpha: 32, target_modules: all-linear, task_type: CAUSAL_LM }

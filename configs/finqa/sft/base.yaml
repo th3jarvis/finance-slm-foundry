@@ -1,7 +1,6 @@
-model: mlx-community/Qwen3.5-4B-bf16
+# Shared mlx_lm.lora settings for the supervised FinQA fine-tunes. finslm train sft passes the resolved file to
+# mlx_lm.lora unchanged, so every key is an mlx_lm.lora option. Paths are relative to the repository root.
 train: true
-data: data/finqa_teacher_luna
-adapter_path: outputs/finqa_teacher_luna_adapter
 fine_tune_type: lora
 num_layers: 8
 batch_size: 1

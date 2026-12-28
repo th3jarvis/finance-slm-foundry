@@ -1,0 +1,5 @@
+# Distilled from an earlier gpt-5.4-mini teacher run, whose data generation settings were not kept.
+extends: base.yaml
+model: mlx-community/Qwen3.5-4B-bf16
+data: data/finqa_teacher
+adapter_path: outputs/finqa_teacher_adapter

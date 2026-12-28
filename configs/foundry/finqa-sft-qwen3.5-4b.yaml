@@ -1,0 +1,7 @@
+# The first supervised FinQA fine-tune of Qwen3.5-4B on Foundry (results/foundry_results.txt), registered as version 4.
+extends: finqa-teacher-luna-qwen3.5-4b.yaml
+adapter_dir: outputs/finqa_adapter
+merged_dir: outputs/finqa_merged
+upload_dir: outputs/finqa_upload
+model_version: "4"
+run_label: sft

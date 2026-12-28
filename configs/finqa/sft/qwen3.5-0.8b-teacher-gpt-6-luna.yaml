@@ -1,0 +1,8 @@
+# Qwen3.5-0.8B on the same gpt-6-luna answers as the 4B.
+extends: base.yaml
+model: mlx-community/Qwen3.5-0.8B-bf16
+data: data/finqa_teacher_luna
+adapter_path: outputs/finqa_small_luna_adapter
+num_layers: 16
+batch_size: 2
+grad_accumulation_steps: 2

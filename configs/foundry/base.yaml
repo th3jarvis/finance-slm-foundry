@@ -1,0 +1,24 @@
+# Microsoft Foundry settings shared by every deployment. The subscription is read from AZURE_SUBSCRIPTION_ID when left
+# empty, and AZURE_RESOURCE_GROUP overrides resource_group. Paths are relative to the repository root.
+subscription: ""
+resource_group: rg-finance-slm
+account: rg-finance-slm-resource
+project: rg-finance-slm
+project_endpoint: https://rg-finance-slm-resource.services.ai.azure.com/api/projects/rg-finance-slm
+# Only these files go to Foundry; anything else blocks or is ignored.
+upload_files:
+  - "*.safetensors"
+  - model.safetensors.index.json
+  - config.json
+  - tokenizer.json
+  - tokenizer_config.json
+sku: GlobalManagedCompute
+provision_timeout_minutes: 120
+request_concurrency: 8
+unavailable_retries: 5
+unavailable_wait_minutes: 10
+# Reply length for the route probe and FinQA answers, the same as the local FinQA evaluation; routes that cannot turn
+# thinking off get thinking_max_tokens instead.
+max_tokens: 400
+thinking_max_tokens: 8192
+output_dir: outputs

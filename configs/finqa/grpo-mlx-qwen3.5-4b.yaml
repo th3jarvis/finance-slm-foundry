@@ -1,4 +1,5 @@
-# GRPO on the Mac with MLX, from the base model, for comparison with the teacher-distilled adapter.
+# GRPO on the Mac with MLX, from the 4B base model, for comparison with the teacher-distilled adapter.
+extends: qwen3.5-4b.yaml
 adapter_dir: outputs/finqa_grpo_adapter
 log: outputs/finqa_grpo_train.jsonl
 steps: 120

@@ -1,9 +1,7 @@
-# Read from AZURE_SUBSCRIPTION_ID when left empty.
-subscription: ""
-resource_group: rg-finance-slm
-account: rg-finance-slm-resource
-project: rg-finance-slm
-project_endpoint: https://rg-finance-slm-resource.services.ai.azure.com/api/projects/rg-finance-slm
+# The tuned Qwen3.5-0.8B decision model, scored on the decision test set through the live endpoint.
+extends: base.yaml
+task: decision
+task_config: configs/decision/qwen3.5-0.8b.yaml
 base_model_hf: Qwen/Qwen3.5-0.8B
 base_model_id: azureml://registries/azure-huggingface/models/qwen--qwen3.5-0.8b/versions/5
 adapter_dir: outputs/decision_adapter
@@ -14,24 +12,10 @@ model_version: "2"
 # Suffix for the score files, so each run keeps its own results.
 run_label: decision_qwen
 deployment_name: qwen35-08b-decision
-# Only these files go to Foundry; anything else blocks or is ignored.
-upload_files:
-  - "*.safetensors"
-  - model.safetensors.index.json
-  - config.json
-  - tokenizer.json
-  - tokenizer_config.json
 # Tried in order, cheapest first, until one has quota.
 templates:
   - accelerator: A100_80GB
     template: azureml://registries/azure-huggingface/deploymenttemplates/qwen--qwen3-5-0-8b--256k-nvidia-a100/labels/latest
-sku: GlobalManagedCompute
-provision_timeout_minutes: 120
-request_concurrency: 8
 model_marker: outputs/foundry_model_registered_decision
-unavailable_retries: 5
-unavailable_wait_minutes: 10
-thinking_max_tokens: 8192
-# Score the decision test set instead of FinQA.
-task: decision
+# Option probabilities are read from this many top log-probabilities of the first answer token.
 top_logprobs: 20

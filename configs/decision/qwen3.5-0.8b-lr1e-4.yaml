@@ -1,0 +1,7 @@
+# The Qwen3.5-0.8B run at a learning rate of 1e-4, which scored below the base model
+# (results/decision_eval_tuned_lr1e-4.json).
+# Reconstructed: the old config was edited in place, and only the learning rate is known to have changed. The adapter
+# goes to its own directory so it does not replace the published one.
+extends: qwen3.5-0.8b.yaml
+adapter_dir: outputs/decision_adapter_lr1e-4
+learning_rate: 1.0e-4

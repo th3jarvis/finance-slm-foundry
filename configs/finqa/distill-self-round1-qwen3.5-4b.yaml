@@ -1,0 +1,9 @@
+# Self-distillation, round 1. Round 2 later replaced these settings in place, so they are reconstructed from the round 1
+# log: 1,560 greedy answers (1,400 training plus 160 validation questions), no sampled retries, all 798 training
+# examples that fit written. Round 2 extended the same raw answer file, so a rerun reuses those 1,560 answers.
+# GRPO and ATOD keep the round 2 split (distill_candidates 2800 in base.yaml).
+extends: distill-self-qwen3.5-4b.yaml
+distill_candidates: 1400
+distill_dir: data/finqa_distill
+distill_samples: 0
+distill_train_examples: 800

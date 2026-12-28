@@ -1,0 +1,7 @@
+# The round 1 self-distilled Qwen3.5-4B on Foundry (results/foundry_results_distill.txt), registered as version 5.
+extends: finqa-teacher-luna-qwen3.5-4b.yaml
+adapter_dir: outputs/finqa_distill_adapter
+merged_dir: outputs/finqa_distill_merged
+upload_dir: outputs/finqa_distill_upload
+model_version: "5"
+run_label: distill

@@ -1,0 +1,5 @@
+# First supervised fine-tune: FinQA programs as worked steps (finslm prepare finqa).
+extends: base.yaml
+model: mlx-community/Qwen3.5-4B-bf16
+data: data/finqa_mlx
+adapter_path: outputs/finqa_adapter
