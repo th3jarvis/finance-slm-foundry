@@ -1,0 +1,2 @@
+FinQA dev atod08: 65/100 correct (65.0%), unparsed 0
+FinQA test atod08: 172/300 correct (57.3%), unparsed 1

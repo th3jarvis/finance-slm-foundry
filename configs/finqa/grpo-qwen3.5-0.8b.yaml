@@ -1,0 +1,4 @@
+# GRPO on one A100, the same settings as the 4B run with the 0.8B as the policy.
+extends: grpo-qwen3.5-4b.yaml
+model: Qwen/Qwen3.5-0.8B
+run_dir: outputs/grpo-qwen3.5-0.8b
