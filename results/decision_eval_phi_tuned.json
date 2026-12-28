@@ -1,0 +1,15 @@
+{
+  "label": "phi_tuned",
+  "accuracy": 0.8156,
+  "record_accuracy": 0.4975,
+  "ece": 0.0284,
+  "soft_loss": 0.5,
+  "per_workflow": {
+    "card_transactions": 0.8875,
+    "supplier_invoices": 0.79,
+    "expense_claims": 0.7675,
+    "earnings_updates": 0.8175
+  },
+  "questions": 1600,
+  "records": 400
+}

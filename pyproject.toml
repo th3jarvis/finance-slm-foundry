@@ -1,0 +1,26 @@
+[project]
+name = "finance-slm-foundry"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mlx-lm==0.32.2",
+    "transformers==5.27.1",
+    "torch==2.16.0",
+    "torchvision",
+    "pillow",
+    "accelerate",
+    "datasets",
+    "pyyaml",
+    "safetensors",
+    "huggingface_hub",
+    "openai>=3.76.1",
+]
+
+[project.optional-dependencies]
+azure = [
+    "azure-identity>=1.27.1",
+    "azure-mgmt-cognitiveservices>=15.0.0",
+]
+
+[tool.uv]
+package = false

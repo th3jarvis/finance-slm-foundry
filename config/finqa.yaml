@@ -1,0 +1,51 @@
+mlx_model: mlx-community/Qwen3.5-4B-bf16
+data_dir: data/finqa
+eval_split: dev
+eval_examples: 100
+max_tokens: 400
+rel_tolerance: 0.01
+instruction: >-
+  Answer the question using the report extract above. Work it out briefly, then
+  give the final result on the last line as "Answer: <number>" (or "Answer: yes"
+  or "Answer: no"). Give percentages as numbers without the % sign.
+seed: 42
+train_dir: data/finqa_mlx
+train_examples: 800
+valid_examples: 100
+max_seq_length: 1536
+# Self-distillation: train on the base model's own correct answers instead of FinQA's terse programs.
+distill_dir: data/finqa_distill_v2
+distill_raw: outputs/finqa_distill_raw.jsonl
+distill_candidates: 2800
+distill_valid_candidates: 160
+distill_batch: 16
+# Questions the base model gets wrong greedily are retried with sampling, keeping one correct answer each.
+distill_samples: 4
+distill_temperature: 0.7
+distill_top_p: 0.95
+distill_samples_raw: outputs/finqa_distill_samples.jsonl
+distill_train_examples: 2400
+# Larger held-out check on the FinQA test split, so a few points on 100 questions are not mistaken for a gain.
+test_split: test
+test_examples: 300
+# Distillation from a stronger teacher model: it answers the same training questions, only correct answers are kept.
+teacher_model: gpt-6-luna
+# Reasoning models such as gpt-6-luna only accept their default temperature, so null leaves it out.
+teacher_temperature: null
+teacher_raw: outputs/finqa_teacher_luna_raw.jsonl
+teacher_dir: data/finqa_teacher_luna
+teacher_concurrency: 8
+teacher_pilot: 50
+# The student copies the teacher's length, and scoring stops at max_tokens, so longer answers are dropped.
+teacher_max_answer_tokens: 330
+teacher_system: >-
+  You are a careful financial analyst. Show your working as short numbered steps with the
+  actual numbers taken from the extract, keep it under 200 words, and end with the final
+  line in the requested format.
+# Where the teacher misses, it is shown the reference answer and asked for a worked solution that reaches it.
+teacher_hint_raw: outputs/finqa_teacher_luna_hint_raw.jsonl
+teacher_hint: >-
+  The reference answer for this question is {gold} (FinQA program: {program}). FinQA sometimes stores
+  percentages as fractions, so if the question asks for a percentage give it as a percentage number.
+  Write the worked solution that reaches this answer as if you were solving it yourself. Do not mention
+  that you were given the answer.

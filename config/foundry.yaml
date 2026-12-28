@@ -1,0 +1,36 @@
+# Read from AZURE_SUBSCRIPTION_ID when left empty.
+subscription: ""
+resource_group: rg-finance-slm
+account: rg-finance-slm-resource
+project: rg-finance-slm
+project_endpoint: https://rg-finance-slm-resource.services.ai.azure.com/api/projects/rg-finance-slm
+base_model_hf: Qwen/Qwen3.5-4B
+base_model_id: azureml://registries/azure-huggingface/models/qwen--qwen3.5-4b/versions/4
+adapter_dir: outputs/finqa_teacher_luna_adapter
+merged_dir: outputs/finqa_teacher_luna_merged
+upload_dir: outputs/finqa_teacher_luna_upload
+model_name: qwen35-4b-finqa
+model_version: "7"
+# Suffix for the score files, so each run keeps its own results.
+run_label: teacher_luna
+deployment_name: qwen35-4b-finqa
+# Only these files go to Foundry; anything else blocks or is ignored.
+upload_files:
+  - "*.safetensors"
+  - model.safetensors.index.json
+  - config.json
+  - tokenizer.json
+  - tokenizer_config.json
+# Tried in order, cheapest first, until one has quota.
+templates:
+  - accelerator: A100_80GB
+    template: azureml://registries/azure-huggingface/deploymenttemplates/qwen--qwen3-5-4b--256k-nvidia-a100/labels/latest
+  - accelerator: H100_80GB
+    template: azureml://registries/azure-huggingface/deploymenttemplates/qwen--qwen3-5-4b--256k-nvidia-h100/labels/latest
+sku: GlobalManagedCompute
+provision_timeout_minutes: 120
+request_concurrency: 8
+model_marker: outputs/foundry_model_registered
+unavailable_retries: 5
+unavailable_wait_minutes: 10
+thinking_max_tokens: 8192

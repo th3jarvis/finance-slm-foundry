@@ -1,0 +1,15 @@
+{
+  "label": "tuned",
+  "accuracy": 0.3444,
+  "record_accuracy": 0.0475,
+  "ece": 0.1682,
+  "soft_loss": 1.2966,
+  "per_workflow": {
+    "card_transactions": 0.2875,
+    "supplier_invoices": 0.1525,
+    "expense_claims": 0.3625,
+    "earnings_updates": 0.575
+  },
+  "questions": 1600,
+  "records": 400
+}

@@ -1,0 +1,1 @@
+FinQA test distill: 208/300 correct (69.3%), unparsed 9

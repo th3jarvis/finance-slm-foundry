@@ -1,0 +1,61 @@
+# Finance decision model: a small model reads a finance record and answers typed questions with probabilities.
+teacher_model: gpt-6-luna
+student_model: mlx-community/Qwen3.5-0.8B-bf16
+data_dir: data/decision
+seed: 42
+concurrency: 8
+records_per_call: 10
+train_per_workflow: 400
+test_per_workflow: 100
+# Several independent annotations per record are pooled into a soft label, so the model learns disagreement too.
+annotators: 3
+label_smoothing: 0.02
+workflows:
+  card_transactions:
+    describe: >-
+      A card or bank transaction as seen by a fraud and transaction monitoring team at a UK bank: amount, currency,
+      merchant, merchant category, country, channel (chip, contactless, online, ATM), time, customer's usual
+      pattern summary, account age, and any recent events (password reset, new device, travel notice).
+    questions:
+      category: {type: choice, options: [groceries, travel, gambling, cash_withdrawal, online_retail, transfer, utilities, other]}
+      fraud_risk: {type: score, options: [low, medium, high]}
+      needs_review: {type: noul, options: ["no", "yes"]}
+      action: {type: choice, options: [approve, step_up_auth, hold, decline]}
+  supplier_invoices:
+    describe: >-
+      A supplier invoice arriving in an accounts payable queue: supplier name and history, invoice number, date,
+      amount, VAT, PO reference or none, bank details and whether they changed recently, line items summary,
+      payment terms, and anything unusual noted by the capture system.
+    questions:
+      duplicate_suspected: {type: noul, options: ["no", "yes"]}
+      bank_change_risk: {type: score, options: [low, medium, high]}
+      route: {type: choice, options: [auto_approve, budget_holder, finance_manager, reject]}
+      urgency: {type: score, options: [not_urgent, this_week, today]}
+  expense_claims:
+    describe: >-
+      An employee expense claim: employee role and grade, claim amount, currency, category claimed, date,
+      receipt present or not, attendees, business reason text, and the relevant company policy limit.
+    questions:
+      category: {type: choice, options: [travel, accommodation, meals, client_entertainment, equipment, training, other]}
+      within_policy: {type: noul, options: ["no", "yes"]}
+      action: {type: choice, options: [approve, query, reject]}
+      risk: {type: score, options: [low, medium, high]}
+  earnings_updates:
+    describe: >-
+      A short extract from a listed company's trading update or earnings release: revenue and profit versus last
+      year and versus guidance, outlook wording, one-off items, cash and debt comments, and management tone.
+    questions:
+      sentiment: {type: choice, options: [negative, neutral, positive]}
+      guidance: {type: choice, options: [lowered, maintained, raised, not_given]}
+      one_offs_material: {type: noul, options: ["no", "yes"]}
+      credit_risk: {type: score, options: [low, medium, high]}
+# Student training: LoRA, soft-label loss on the option letters, best epoch kept by validation loss.
+adapter_dir: outputs/decision_adapter
+num_layers: 16
+lora_parameters: { rank: 16, scale: 20.0, dropout: 0.0 }
+learning_rate: 2.0e-5
+epochs: 2
+batch_size: 1
+grad_accumulation: 8
+val_fraction: 0.1
+ece_bins: 10

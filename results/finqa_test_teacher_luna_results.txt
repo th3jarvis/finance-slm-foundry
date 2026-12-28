@@ -1,0 +1,1 @@
+FinQA test teacher_luna: 190/300 correct (63.3%), unparsed 0

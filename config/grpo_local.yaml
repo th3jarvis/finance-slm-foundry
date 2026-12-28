@@ -1,0 +1,13 @@
+# GRPO on the Mac with MLX, from the base model, for comparison with the teacher-distilled adapter.
+adapter_dir: outputs/finqa_grpo_adapter
+log: outputs/finqa_grpo_train.jsonl
+steps: 120
+questions_per_step: 4
+num_generations: 8
+temperature: 0.9
+top_p: 1.0
+learning_rate: 2.0e-5
+num_layers: 8
+lora_parameters: { rank: 8, scale: 20.0, dropout: 0.0 }
+format_reward: 0.1
+save_every: 10

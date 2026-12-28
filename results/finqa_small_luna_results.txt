@@ -1,0 +1,1 @@
+FinQA dev small_luna: 15/100 correct (15.0%), unparsed 0
