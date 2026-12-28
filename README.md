@@ -56,27 +56,82 @@ Qwen3.5 mixes full attention with gated delta (linear attention) layers. The fus
 
 ## Layout
 
-| Path | What it does |
+| Path | What it holds |
 | --- | --- |
-| `decision/generate.py` | Builds the synthetic decision dataset with cached teacher calls |
-| `decision/train.py` | LoRA training with soft-label loss on the option letters |
-| `decision/evaluate.py` | Accuracy, whole-record accuracy, ECE and soft loss |
-| `prepare_finqa.py`, `eval_finqa.py`, `eval_test.py`, `finqa_scoring.py` | FinQA data and scoring |
-| `distill_finqa.py`, `teacher_finqa.py` | Self-distillation and teacher distillation data |
-| `atod_mlx.py`, `grpo_mlx.py` | On-policy distillation and GRPO in MLX |
-| `grpo/train_grpo.py` | GRPO with TRL and vLLM for a single A100 |
-| `foundry_run.py` | Merge, register, deploy on Foundry, score the live endpoint (FinQA or decision), delete |
-| `config/` | All settings |
+| `src/finslm/cli.py` | The `finslm` command line |
+| `src/finslm/config.py` | YAML config loading with `extends:` inheritance |
+| `src/finslm/finqa/` | FinQA prompts, answer parsing and tolerance scoring, worked-step data, distillation, MLX and vLLM evaluation |
+| `src/finslm/decision/` | Decision prompts, soft labels, metrics (accuracy, record accuracy, ECE, soft loss), data generation, training and evaluation |
+| `src/finslm/train/` | `mlx_lm.lora` wrapper, GRPO and ATOD in MLX, GRPO and ATOD with TRL and vLLM |
+| `src/finslm/backends/` | MLX and vLLM helpers |
+| `src/finslm/merge.py` | Folds an MLX LoRA adapter into Hugging Face weights |
+| `src/finslm/foundry.py` | Merge, register, deploy on Foundry, score the live endpoint (FinQA or decision), delete |
+| `configs/` | One YAML file per experiment; shared settings sit in each folder's `base.yaml` |
+| `tests/` | Unit tests for the pure logic |
+| `results/` | The scores quoted in this README |
+| `data/decision/` | The synthetic decision dataset |
+
+The model is a setting: to run an experiment on another model, copy a config, change `model` and keep `extends:` pointing at the shared base. Paths inside configs are relative to the repository root, and `extends:` is relative to the config file.
 
 ## Running it
 
+Install [uv](https://docs.astral.sh/uv/), then pick the extras for your machine: `mlx` for Apple Silicon, `gpu` for an NVIDIA GPU (TRL, vLLM, PEFT), `azure` for Foundry.
+
 ```bash
-uv sync
-uv run python decision/train.py
-uv run python decision/evaluate.py outputs/decision_adapter tuned
+uv sync --extra mlx
+uv run finslm train decision configs/decision/qwen3.5-0.8b.yaml
+uv run finslm eval decision configs/decision/qwen3.5-0.8b.yaml --adapter outputs/decision_adapter --label tuned
 ```
 
-`decision/generate.py` needs `OPENAI_API_KEY`. `foundry_run.py` needs `uv sync --extra azure`, an Azure CLI login, `AZURE_SUBSCRIPTION_ID` and optionally `AZURE_RESOURCE_GROUP`, with `FOUNDRY_CONFIG=config/foundry_decision.yaml` for the decision model; it creates billable resources and deletes them at the end.
+Every command takes a config path; `uv run finslm --help` and `uv run finslm <command> --help` list the options.
+
+| Command | What it does |
+| --- | --- |
+| `finslm prepare finqa <config>` | FinQA programs as worked-step training data |
+| `finslm prepare decision <config> [--pilot]` | Synthetic decision records and soft labels from an OpenAI teacher, with every call cached |
+| `finslm train sft <config> [--dry-run]` | Supervised LoRA with `mlx_lm.lora` |
+| `finslm train decision <config>` | Soft-label LoRA on the option letters |
+| `finslm train grpo-mlx <config>`, `finslm train atod-mlx <config>` | GRPO and single-turn ATOD in MLX |
+| `finslm train grpo <config>`, `finslm train atod <config>` | GRPO and single-turn ATOD with TRL and vLLM on one GPU, then merge and score |
+| `finslm distill self <config>`, `finslm distill teacher <config> [--pilot]` | Self-distillation and teacher distillation data |
+| `finslm eval finqa <config> [--adapter DIR] [--split dev\|test] [--backend mlx\|vllm]` | FinQA accuracy |
+| `finslm eval decision <config> [--adapter DIR] [--limit N]` | Decision accuracy, record accuracy, ECE and soft loss |
+| `finslm merge <config>` | Merge an adapter into Hugging Face weights |
+| `finslm deploy foundry <config>` | Deploy on Foundry, score the live endpoint and delete |
+
+FinQA data goes in `data/finqa/` (`train.json`, `dev.json` and `test.json` from the FinQA repository). `prepare decision` and `distill teacher` need `OPENAI_API_KEY`. `deploy foundry` needs `uv sync --extra mlx --extra azure`, an Azure CLI login, the `azd` CLI, `AZURE_SUBSCRIPTION_ID` and optionally `AZURE_RESOURCE_GROUP`; it creates billable resources and deletes them at the end.
+
+### Reproducing the results
+
+Every evaluation writes `outputs/<prefix>_<label>.jsonl`; dev scores print as `FinQA dev <label>: ...` and test scores (`--split test`) as `FinQA test <label>: ...`.
+
+| Result | Commands |
+| --- | --- |
+| Decision, Qwen3.5-0.8B base and tuned | `finslm eval decision configs/decision/qwen3.5-0.8b.yaml`; `finslm train decision configs/decision/qwen3.5-0.8b.yaml`; `finslm eval decision configs/decision/qwen3.5-0.8b.yaml --adapter outputs/decision_adapter` |
+| Decision, Phi-4-mini base and tuned | The same three commands with `configs/decision/phi-4-mini.yaml`, labels `phi_base` and `phi_tuned`, adapter `outputs/decision_phi_adapter` |
+| Decision, learning rate 1e-4 | `configs/decision/qwen3.5-0.8b-lr1e-4.yaml`, adapter `outputs/decision_adapter_lr1e-4`, label `tuned_lr1e-4` |
+| Decision on Foundry | `finslm deploy foundry configs/foundry/decision-qwen3.5-0.8b.yaml` |
+| FinQA, Qwen3.5-4B base | `finslm eval finqa configs/finqa/qwen3.5-4b.yaml` (add `--split test` for the 300 test questions) |
+| FinQA, Phi-4-mini and Qwen3.5-0.8B base | `finslm eval finqa configs/finqa/phi-4-mini.yaml --label phi_base`, `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --label small_base` |
+| 4B, first supervised fine-tune | `finslm prepare finqa configs/finqa/qwen3.5-4b.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-programs.yaml`; `finslm eval finqa configs/finqa/qwen3.5-4b.yaml --adapter outputs/finqa_adapter` |
+| 4B, self-distilled (round 1) | `finslm distill self configs/finqa/distill-self-round1-qwen3.5-4b.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-self-round1.yaml`; evaluate with `--adapter outputs/finqa_distill_adapter --label distill` |
+| 4B, self-distilled (round 2) | `finslm distill self configs/finqa/distill-self-qwen3.5-4b.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-self-round2.yaml`; evaluate with `--adapter outputs/finqa_distill_v2_adapter --label distill_v2` |
+| 4B and 0.8B distilled from `gpt-6-luna` | `finslm distill teacher configs/finqa/distill-teacher-gpt-6-luna.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-teacher-gpt-6-luna.yaml` (or `qwen3.5-0.8b-teacher-gpt-6-luna.yaml`); evaluate with `--label teacher_luna` (or the 0.8B config and `--label small_luna`) |
+| 0.8B, single-turn ATOD | `finslm train atod-mlx configs/finqa/atod-mlx-qwen3.5-0.8b.yaml`; `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --adapter outputs/finqa_atod_adapter --label atod` |
+| 4B fine-tunes on Foundry | `finslm deploy foundry configs/foundry/finqa-sft-qwen3.5-4b.yaml` and `configs/foundry/finqa-self-round1-qwen3.5-4b.yaml` |
+
+The GPU runs (`configs/finqa/grpo-qwen3.5-4b.yaml`, `atod-qwen3.5-4b.yaml`, `atod-qwen3.5-0.8b.yaml`) and the MLX GRPO run (`configs/finqa/grpo-mlx-qwen3.5-4b.yaml`) have no results in this README yet.
+
+## Development
+
+```bash
+uv sync --extra dev
+uv run ruff check
+uv run ruff format --check
+uv run pytest
+```
+
+The tests cover the pure logic (prompts, answer parsing and tolerance scoring, decision metrics, config inheritance, the ATOD schedule) and import no MLX, torch, vLLM or Azure modules, so they run anywhere. CI runs the same four commands on Ubuntu with Python 3.12.
 
 ## Licence
 
