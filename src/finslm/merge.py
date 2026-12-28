@@ -1,5 +1,6 @@
-"""finslm merge: folds an MLX LoRA adapter into the base model's Hugging Face weights, so the result can be served by
-vLLM or uploaded to Foundry with bring-your-own-weights."""
+"""finslm merge: folds an MLX or PEFT LoRA adapter into the base model's Hugging Face weights, so the result can be
+served by vLLM or uploaded to Foundry with bring-your-own-weights. Every adapter module must match a base weight, so a
+merge can never silently leave the model unchanged."""
 
 import json
 import shutil
@@ -47,4 +48,35 @@ def merge_adapter(base_repo: str, adapter: str | Path, out: str | Path) -> int:
     missing = {k.removesuffix(".lora_a") for k in lora if k.endswith(".lora_a")} - merged
     assert merged and not missing, f"layers without a match in the base model: {sorted(missing)[:5]}"
     print("merged layers", len(merged))
+    return len(merged)
+
+
+def merge_peft_adapter(adapter: str | Path, out: str | Path) -> int:
+    """Folds a PEFT LoRA adapter (as saved by TRL) into its base model's weights."""
+    adapter, out = Path(adapter), Path(out)
+    cfg = json.loads((adapter / "adapter_config.json").read_text())
+    scale = cfg["lora_alpha"] / cfg["r"]
+    base = Path(snapshot_download(cfg["base_model_name_or_path"], allow_patterns=FILES))
+    lora = load_file(adapter / "adapter_model.safetensors")
+    deltas = {
+        k.removeprefix("base_model.model.").removesuffix(".lora_A.weight") + ".weight": scale
+        * (lora[k.replace("lora_A", "lora_B")].float() @ a.float())
+        for k, a in lora.items()
+        if k.endswith("lora_A.weight")
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    merged = set()
+    for src in base.iterdir():
+        if src.suffix != ".safetensors":
+            shutil.copy(src, out / src.name)
+            continue
+        weights = load_file(src)
+        for name in weights:
+            if name in deltas:
+                weights[name] = (weights[name].float() + deltas[name]).to(weights[name].dtype).contiguous()
+                merged.add(name)
+        save_file(weights, out / src.name, metadata={"format": "pt"})
+    missing = set(deltas) - merged
+    assert merged and not missing, f"adapter modules without a match in the base model: {sorted(missing)[:5]}"
+    print("merged modules", len(merged))
     return len(merged)

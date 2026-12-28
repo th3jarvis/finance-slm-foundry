@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 from datasets import Dataset
-from peft import LoraConfig, PeftModel
+from peft import LoraConfig
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from trl import GRPOConfig, GRPOTrainer
 
@@ -18,6 +18,7 @@ from finslm.finqa import eval_vllm
 from finslm.finqa.data import load_split, unseen_train
 from finslm.finqa.prompts import messages
 from finslm.finqa.scoring import reward
+from finslm.merge import merge_peft_adapter
 from finslm.schedule import kappa_rho
 
 
@@ -85,11 +86,10 @@ def atod_trainer(cfg: dict):
 
 
 def merge(cfg: dict, tok, out: Path) -> Path:
-    base = AutoModelForCausalLM.from_pretrained(cfg["model"], dtype="bfloat16")
-    merged = PeftModel.from_pretrained(base, out / "adapter").merge_and_unload()
-    merged.save_pretrained(out / "merged")
+    # PeftModel.merge_and_unload silently merged nothing for Qwen3.5 (the adapter keys did not match the loaded model),
+    # so the weights are folded in directly and every adapter module must match a base weight.
+    merge_peft_adapter(out / "adapter", out / "merged")
     tok.save_pretrained(out / "merged")
-    del merged
     return out / "merged"
 
 
