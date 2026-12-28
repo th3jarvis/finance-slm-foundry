@@ -1,0 +1,3 @@
+# Microsoft Phi-4-mini-instruct (3.8B): base scores.
+extends: base.yaml
+model: microsoft/Phi-4-mini-instruct

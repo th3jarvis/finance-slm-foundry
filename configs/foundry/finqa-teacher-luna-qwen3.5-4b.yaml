@@ -1,0 +1,22 @@
+# A Qwen3.5-4B FinQA adapter, scored on the first 100 dev questions through the live endpoint. This one is the
+# gpt-6-luna distilled adapter; the sft and self-distilled files below extend it.
+extends: base.yaml
+task: finqa
+task_config: configs/finqa/qwen3.5-4b.yaml
+base_model_hf: Qwen/Qwen3.5-4B
+base_model_id: azureml://registries/azure-huggingface/models/qwen--qwen3.5-4b/versions/4
+adapter_dir: outputs/finqa_teacher_luna_adapter
+merged_dir: outputs/finqa_teacher_luna_merged
+upload_dir: outputs/finqa_teacher_luna_upload
+model_name: qwen35-4b-finqa
+model_version: "7"
+# Suffix for the score files, so each run keeps its own results.
+run_label: teacher_luna
+deployment_name: qwen35-4b-finqa
+# Tried in order, cheapest first, until one has quota.
+templates:
+  - accelerator: A100_80GB
+    template: azureml://registries/azure-huggingface/deploymenttemplates/qwen--qwen3-5-4b--256k-nvidia-a100/labels/latest
+  - accelerator: H100_80GB
+    template: azureml://registries/azure-huggingface/deploymenttemplates/qwen--qwen3-5-4b--256k-nvidia-h100/labels/latest
+model_marker: outputs/foundry_model_registered

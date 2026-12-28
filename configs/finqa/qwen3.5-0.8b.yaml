@@ -1,0 +1,3 @@
+# Qwen3.5-0.8B: base scores and the 0.8B adapters (teacher-distilled, ATOD).
+extends: base.yaml
+model: mlx-community/Qwen3.5-0.8B-bf16

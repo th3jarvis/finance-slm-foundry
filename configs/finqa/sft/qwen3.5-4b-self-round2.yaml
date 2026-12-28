@@ -1,0 +1,5 @@
+# Self-distillation round 2 (finslm distill self configs/finqa/distill-self-qwen3.5-4b.yaml).
+extends: base.yaml
+model: mlx-community/Qwen3.5-4B-bf16
+data: data/finqa_distill_v2
+adapter_path: outputs/finqa_distill_v2_adapter

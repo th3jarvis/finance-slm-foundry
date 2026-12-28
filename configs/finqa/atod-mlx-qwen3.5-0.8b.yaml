@@ -1,0 +1,23 @@
+# Single-turn version of ATOD (arXiv 2606.27814) on FinQA: the Qwen3.5-0.8B student samples its own answers, the
+# Qwen3.5-4B base model scores every sampled token (on-policy distillation, a sampled reverse-KL signal), and a GRPO
+# reward for reaching the reference answer is blended in. The distillation weight anneals down while the reward weight
+# anneals up, following the paper's linear schedule (kappa 1.0 to 0.1, rho 1.0 to 2.0 over the annealing window).
+extends: qwen3.5-0.8b.yaml
+teacher_model: mlx-community/Qwen3.5-4B-bf16
+adapter_dir: outputs/finqa_atod_adapter
+log: outputs/finqa_atod_train.jsonl
+steps: 60
+anneal_steps: 36
+kappa_start: 1.0
+kappa_end: 0.1
+rho_start: 1.0
+rho_end: 2.0
+questions_per_step: 2
+num_generations: 8
+temperature: 1.0
+top_p: 1.0
+learning_rate: 2.0e-5
+num_layers: 16
+lora_parameters: { rank: 16, scale: 20.0, dropout: 0.0 }
+format_reward: 0.1
+save_every: 10

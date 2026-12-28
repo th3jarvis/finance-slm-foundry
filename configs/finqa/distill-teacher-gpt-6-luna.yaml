@@ -1,0 +1,23 @@
+# Distillation from a stronger teacher model: it answers the same training questions as self-distillation round 2, and
+# only correct answers are kept. Falls back to the base model's own correct answers from distill_raw.
+extends: distill-self-qwen3.5-4b.yaml
+teacher_model: gpt-6-luna
+# Reasoning models such as gpt-6-luna only accept their default temperature, so null leaves it out.
+teacher_temperature: null
+teacher_raw: outputs/finqa_teacher_luna_raw.jsonl
+teacher_dir: data/finqa_teacher_luna
+teacher_concurrency: 8
+teacher_pilot: 50
+# The student copies the teacher's length, and scoring stops at max_tokens, so longer answers are dropped.
+teacher_max_answer_tokens: 330
+teacher_system: >-
+  You are a careful financial analyst. Show your working as short numbered steps with the
+  actual numbers taken from the extract, keep it under 200 words, and end with the final
+  line in the requested format.
+# Where the teacher misses, it is shown the reference answer and asked for a worked solution that reaches it.
+teacher_hint_raw: outputs/finqa_teacher_luna_hint_raw.jsonl
+teacher_hint: >-
+  The reference answer for this question is {gold} (FinQA program: {program}). FinQA sometimes stores
+  percentages as fractions, so if the question asks for a percentage give it as a percentage number.
+  Write the worked solution that reaches this answer as if you were solving it yourself. Do not mention
+  that you were given the answer.

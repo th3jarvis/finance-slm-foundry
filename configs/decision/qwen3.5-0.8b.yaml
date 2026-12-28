@@ -1,0 +1,8 @@
+# Qwen3.5-0.8B student, the published decision model. Batch 1 with gradient accumulation: Qwen3.5's gated delta
+# layers train through a per-token loop whose cost grows sharply with batch size on a Mac.
+extends: base.yaml
+model: mlx-community/Qwen3.5-0.8B-bf16
+adapter_dir: outputs/decision_adapter
+learning_rate: 2.0e-5
+batch_size: 1
+grad_accumulation: 8
