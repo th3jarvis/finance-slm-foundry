@@ -3,11 +3,15 @@ import string
 import mlx.core as mx
 
 
-def prompt_ids(tok, cfg, workflow, text, question):
+def prompt_content(cfg, workflow, text, question):
     spec = cfg["workflows"][workflow]["questions"][question]
     options = "\n".join(f"{string.ascii_uppercase[i]}. {o}" for i, o in enumerate(spec["options"]))
-    content = (f"Workflow: {workflow}\n\nRecord:\n{text}\n\nQuestion: {question} ({spec['type']})\n"
-               f"Options:\n{options}\n\nAnswer with the letter only.")
+    return (f"Workflow: {workflow}\n\nRecord:\n{text}\n\nQuestion: {question} ({spec['type']})\n"
+            f"Options:\n{options}\n\nAnswer with the letter only.")
+
+
+def prompt_ids(tok, cfg, workflow, text, question):
+    content = prompt_content(cfg, workflow, text, question)
     return tok.apply_chat_template([{"role": "user", "content": content}], add_generation_prompt=True, enable_thinking=False)
 
 

@@ -1,0 +1,1 @@
+Decision test foundry (A100_80GB, GlobalManagedCompute): accuracy 0.8156, record accuracy 0.4725, ECE 0.0155, soft loss 0.7324, 1600 questions, median latency 0.17 s, provisioning 19.3 min, scoring 1.0 min, {'route': '/openai/v1', 'thinking_off': False}

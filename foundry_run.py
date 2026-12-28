@@ -1,6 +1,7 @@
-"""Merge the FinQA adapter, register it on Microsoft Foundry, deploy it on managed compute,
-score the live endpoint on the dev questions, then delete the deployment and the model version."""
+"""Merge an adapter, register it on Microsoft Foundry, deploy it on managed compute, score the live endpoint
+(FinQA dev questions or the decision test set), then delete the deployment and the model version."""
 import json
+import math
 import os
 import statistics
 import subprocess
@@ -13,13 +14,17 @@ import yaml
 from azure.core.exceptions import HttpResponseError
 from azure.identity import AzureCliCredential
 from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
+import numpy as np
 from openai import OpenAI
 
+from decision.common import prompt_content
 from finqa_scoring import correct, parse, prompt_text
 
-CFG = yaml.safe_load(Path("config/foundry.yaml").read_text())
+CFG = yaml.safe_load(Path(os.environ.get("FOUNDRY_CONFIG", "config/foundry.yaml")).read_text())
 CFG["subscription"] = CFG["subscription"] or os.environ["AZURE_SUBSCRIPTION_ID"]
+CFG["resource_group"] = os.environ.get("AZURE_RESOURCE_GROUP", CFG["resource_group"])
 EVAL = yaml.safe_load(Path("config/finqa.yaml").read_text())
+DECISION = yaml.safe_load(Path("config/decision.yaml").read_text())
 OUT = Path("outputs")
 AZD_SCOPE = ["--project-endpoint", CFG["project_endpoint"], "--subscription", CFG["subscription"]]
 
@@ -163,6 +168,55 @@ def score(conn):
     return results
 
 
+def ask_letters(conn, content, n):
+    """Probabilities over the first n option letters, read from the first answer token's top log-probabilities."""
+    oa, extra = conn
+    started = time.time()
+    r = oa.chat.completions.create(
+        model=CFG["deployment_name"], messages=[{"role": "user", "content": content}], temperature=0, max_tokens=1,
+        logprobs=True, top_logprobs=CFG["top_logprobs"], extra_body=extra or None)
+    letters = [chr(65 + i) for i in range(n)]
+    p = np.zeros(n)
+    lp = r.choices[0].logprobs
+    if lp and lp.content:
+        for cand in lp.content[0].top_logprobs:
+            if cand.token.strip() in letters:
+                p[letters.index(cand.token.strip())] += math.exp(cand.logprob)
+    if p.sum() == 0:  # no log-probabilities returned: fall back to the answered letter
+        out = (r.choices[0].message.content or "").strip()[:1]
+        if out in letters:
+            p[letters.index(out)] = 1.0
+    return (p / p.sum() if p.sum() else np.full(n, 1 / n)), time.time() - started
+
+
+def score_decision(conn):
+    records = [json.loads(line) for line in (Path(DECISION["data_dir"]) / "test.jsonl").read_text().splitlines()]
+    jobs = [(r, q, g) for r in records for q, g in r["gold"].items()]
+
+    def one(job):
+        r, q, g = job
+        opts = DECISION["workflows"][r["workflow"]]["questions"][q]["options"]
+        p, secs = ask_letters(conn, prompt_content(DECISION, r["workflow"], r["text"], q), len(opts))
+        pred = opts[int(p.argmax())]
+        return {"id": r["id"], "workflow": r["workflow"], "question": q, "pred": pred, "gold": g["label"],
+                "ok": pred == g["label"], "conf": float(p.max()), "latency_s": round(secs, 3),
+                "loss": -sum(g["probs"][o] * math.log(max(p[i], 1e-12)) for i, o in enumerate(opts)),
+                "probs": dict(zip(opts, p.round(4).tolist()))}
+
+    with ThreadPoolExecutor(CFG["request_concurrency"]) as pool:
+        rows = list(pool.map(one, jobs))
+    (OUT / f"decision_foundry_{CFG['run_label']}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+    hits, conf = np.array([x["ok"] for x in rows], dtype=float), np.array([x["conf"] for x in rows])
+    bins = np.linspace(0, 1, DECISION["ece_bins"] + 1)
+    ece = sum(abs(hits[m].mean() - conf[m].mean()) * m.mean()
+              for lo, hi in zip(bins[:-1], bins[1:]) if (m := (conf > lo) & (conf <= hi)).any())
+    by_record = {}
+    for x in rows:
+        by_record[x["id"]] = by_record.get(x["id"], True) and x["ok"]
+    return (f"accuracy {hits.mean():.4f}, record accuracy {np.mean(list(by_record.values())):.4f}, ECE {ece:.4f}, "
+            f"soft loss {np.mean([x['loss'] for x in rows]):.4f}, {len(rows)} questions"), rows
+
+
 def main():
     merge_and_stage()
     model_id = validate_and_register()
@@ -172,12 +226,16 @@ def main():
         accelerator, provision_s = deploy(client, model_id)
         live_from = time.time()
         conn, mode = chat_client(client)
-        results = score(conn)
-        right = sum(r["ok"] for r in results)
-        summary = (f"FinQA {EVAL['eval_split']} foundry ({accelerator}, {CFG['sku']}): {right}/{len(results)} correct "
-                   f"({100 * right / len(results):.1f}%), unparsed {sum(r['pred'] is None for r in results)}, "
-                   f"median latency {statistics.median(r['latency_s'] for r in results):.2f} s, "
-                   f"provisioning {provision_s / 60:.1f} min, scoring {(time.time() - live_from) / 60:.1f} min, {mode}")
+        if CFG.get("task") == "decision":
+            metrics, results = score_decision(conn)
+            summary = f"Decision test foundry ({accelerator}, {CFG['sku']}): {metrics}"
+        else:
+            results = score(conn)
+            right = sum(r["ok"] for r in results)
+            summary = (f"FinQA {EVAL['eval_split']} foundry ({accelerator}, {CFG['sku']}): {right}/{len(results)} correct "
+                       f"({100 * right / len(results):.1f}%), unparsed {sum(r['pred'] is None for r in results)}")
+        summary += (f", median latency {statistics.median(r['latency_s'] for r in results):.2f} s, "
+                    f"provisioning {provision_s / 60:.1f} min, scoring {(time.time() - live_from) / 60:.1f} min, {mode}")
         log(summary)
         (OUT / f"foundry_results_{CFG['run_label']}.txt").write_text(summary + "\n")
     finally:

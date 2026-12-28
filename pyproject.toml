@@ -19,7 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 azure = [
     "azure-identity>=1.27.1",
-    "azure-mgmt-cognitiveservices>=15.0.0",
+    "azure-mgmt-cognitiveservices==15.0.0b2",
 ]
 
 [tool.uv]
