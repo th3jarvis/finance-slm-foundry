@@ -18,7 +18,7 @@ The data is synthetic: a teacher model (`gpt-6-luna`) writes varied records for 
 | Phi-4-mini-instruct base | 3.8B | 55.0% | 15.8% | 0.157 |
 | Phi-4-mini-instruct tuned | 3.8B | 81.6% | 49.8% | 0.028 |
 
-Per workflow, the tuned 0.8B model scores 87% on card transactions, 77% on supplier invoices, 82% on expense claims and 80% on earnings updates. The tuned adapter is published at [bha6kar/Qwen3.5-0.8B-finance-decision](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finance-decision).
+Per workflow, the tuned 0.8B model scores 87% on card transactions, 77% on supplier invoices, 82% on expense claims and 80% on earnings updates. The tuned adapters are published at [bha6kar/Qwen3.5-0.8B-finance-decision](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finance-decision) and [bha6kar/Phi-4-mini-finance-decision](https://huggingface.co/bha6kar/Phi-4-mini-finance-decision).
 
 The idea of a small typed-decision model with soft labels was inspired by [mrm8488/Qwen3.5-0.8B-ft-decision-8k](https://huggingface.co/mrm8488/Qwen3.5-0.8B-ft-decision-8k); the data, workflows and training code here are separate.
 
