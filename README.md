@@ -38,13 +38,14 @@ Scored on the first 100 dev questions and the first 300 test questions, thinking
 | 4B, distilled from `gpt-6-luna` answers | 64 | 190 | 254 |
 | Phi-4-mini-instruct base | 57 | 178 | 235 |
 | **0.8B, GRPO** | 66 | 174 | **240** |
-| **0.8B, single-turn ATOD from Qwen3.5-9B** | 65 | 172 | **237** |
+| **0.8B, single-turn ATOD from Qwen3.5-9B, same budget as GRPO** | 68 | 176 | **244** |
+| 0.8B, single-turn ATOD from Qwen3.5-9B, 200 steps on 800 questions | 65 | 172 | 237 |
 | Qwen3.5-0.8B base | 58 | 145 | 203 |
 | 0.8B, distilled from `gpt-6-luna` answers | 15 | 60 | 75 |
 | 4B, first supervised fine-tune | 37 | | |
 | 0.8B, single-turn ATOD from the 4B base, on the Mac | 11 | | |
 
-Nothing beat the 4B base. On the 0.8B, reinforcement learning on a rented A100 did: **GRPO took Qwen3.5-0.8B from 203 to 240 (+37)**, getting 59 questions newly right and 22 newly wrong against the base (two-sided sign test p < 0.0001), and ATOD with Qwen3.5-9B as the teacher reached 237 (59 gained, 25 lost). The two are statistically tied: GRPO alone gets 30 questions right that ATOD misses and ATOD 27 that GRPO misses (p = 0.79). The comparison was also uneven, as ATOD trained for 200 steps on 800 questions against GRPO's 300 steps on 1,200; a rerun of ATOD at the same budget is in progress. The adapters are published at [bha6kar/Qwen3.5-0.8B-finqa-grpo](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-grpo) and [bha6kar/Qwen3.5-0.8B-finqa-atod](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-atod); scores are in [`results/finqa_grpo_qwen3.5-0.8b_results.txt`](results/finqa_grpo_qwen3.5-0.8b_results.txt) and [`results/finqa_atod_qwen3.5-0.8b_results.txt`](results/finqa_atod_qwen3.5-0.8b_results.txt).
+Nothing beat the 4B base. On the 0.8B, reinforcement learning on a rented A100 did. **GRPO took Qwen3.5-0.8B from 203 to 240**, getting 59 questions newly right and 22 newly wrong against the base (two-sided sign test p < 0.0001). **ATOD with Qwen3.5-9B as the teacher, on the same 1,200 questions and 300 steps, reached 244** (66 gained, 25 lost, p < 0.0001). Against each other the two are statistically tied: 30 questions only ATOD gets right and 26 only GRPO gets right (p = 0.69). On FinQA, where the correctness reward is unambiguous, the teacher gives at most a small gain and costs a 9B model in memory for every step. An earlier ATOD run with two thirds of the budget scored 237. The adapters are published at [bha6kar/Qwen3.5-0.8B-finqa-grpo](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-grpo) and [bha6kar/Qwen3.5-0.8B-finqa-atod](https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-atod); scores are in [`results/finqa_grpo_qwen3.5-0.8b_results.txt`](results/finqa_grpo_qwen3.5-0.8b_results.txt), [`results/finqa_atod_same_budget_qwen3.5-0.8b_results.txt`](results/finqa_atod_same_budget_qwen3.5-0.8b_results.txt) and [`results/finqa_atod_qwen3.5-0.8b_results.txt`](results/finqa_atod_qwen3.5-0.8b_results.txt).
 
 What the runs taught:
 
@@ -124,7 +125,8 @@ Every evaluation writes `outputs/<prefix>_<label>.jsonl`; dev scores print as `F
 | 4B, self-distilled (round 2) | `finslm distill self configs/finqa/distill-self-qwen3.5-4b.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-self-round2.yaml`; evaluate with `--adapter outputs/finqa_distill_v2_adapter --label distill_v2` |
 | 4B and 0.8B distilled from `gpt-6-luna` | `finslm distill teacher configs/finqa/distill-teacher-gpt-6-luna.yaml`; `finslm train sft configs/finqa/sft/qwen3.5-4b-teacher-gpt-6-luna.yaml` (or `qwen3.5-0.8b-teacher-gpt-6-luna.yaml`); evaluate with `--label teacher_luna` (or the 0.8B config and `--label small_luna`) |
 | 0.8B, GRPO (A100) | `finslm train grpo configs/finqa/grpo-qwen3.5-0.8b.yaml`; `finslm merge` the adapter; `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --model <merged> --label grpo08` (and `--split test`) |
-| 0.8B, ATOD from Qwen3.5-9B (A100) | `finslm train atod configs/finqa/atod-qwen3.5-0.8b.yaml`; then merge and evaluate as above with `--label atod08` |
+| 0.8B, ATOD from Qwen3.5-9B, same budget (A100) | `finslm train atod configs/finqa/atod-qwen3.5-0.8b-same-budget.yaml`; then merge and evaluate as above with `--label atodfair08` |
+| 0.8B, ATOD from Qwen3.5-9B, 200 steps (A100) | `finslm train atod configs/finqa/atod-qwen3.5-0.8b.yaml`; then merge and evaluate as above with `--label atod08` |
 | 0.8B, single-turn ATOD on the Mac | `finslm train atod-mlx configs/finqa/atod-mlx-qwen3.5-0.8b.yaml`; `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --adapter outputs/finqa_atod_adapter --label atod` |
 | 4B fine-tunes on Foundry | `finslm deploy foundry configs/foundry/finqa-sft-qwen3.5-4b.yaml` and `configs/foundry/finqa-self-round1-qwen3.5-4b.yaml` |
 
