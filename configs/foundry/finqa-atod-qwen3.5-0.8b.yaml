@@ -1,0 +1,21 @@
+# The same-budget 0.8B ATOD FinQA adapter (Qwen3.5-9B teacher), scored on the 100 dev and 300 test questions through
+# the live endpoint. Qwen3.5-0.8B's chat template leaves thinking off unless asked, so the /openai/v1 route, which
+# rejects the switch, still runs without thinking and gets the local reply length.
+extends: base.yaml
+task: finqa
+task_config: configs/finqa/qwen3.5-0.8b.yaml
+finqa_eval_sets: [dev, test]
+thinking_max_tokens: 400
+base_model_hf: Qwen/Qwen3.5-0.8B
+base_model_id: azureml://registries/azure-huggingface/models/qwen--qwen3.5-0.8b/versions/5
+adapter_dir: outputs/runpod/atod_fair/out_atod_fair/adapter
+merged_dir: outputs/finqa_atod08_merged
+upload_dir: outputs/finqa_atod08_upload
+model_name: qwen35-08b-finqa-atod
+model_version: "1"
+run_label: atod08
+deployment_name: qwen35-08b-finqa-atod
+templates:
+  - accelerator: A100_80GB
+    template: azureml://registries/azure-huggingface/deploymenttemplates/qwen--qwen3-5-0-8b--256k-nvidia-a100/labels/latest
+model_marker: outputs/foundry_model_registered_atod08

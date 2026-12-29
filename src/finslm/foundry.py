@@ -1,6 +1,6 @@
 """finslm deploy foundry: merge an adapter, register it on Microsoft Foundry with bring-your-own-weights, deploy it on
-managed compute, score the live endpoint (FinQA dev questions or the decision test set), then delete the deployment and
-the model version. Creates billable resources; the finally block always deletes them.
+managed compute, score the live endpoint (the configured FinQA eval sets or the decision test set), then delete the
+deployment and the model version. Creates billable resources; the finally block always deletes them.
 
 The subscription comes from AZURE_SUBSCRIPTION_ID when the config leaves it empty, and AZURE_RESOURCE_GROUP overrides
 the configured resource group."""
@@ -28,7 +28,7 @@ from finslm.finqa.data import eval_rows
 from finslm.finqa.evaluate import score_rows, summary_line
 from finslm.finqa.prompts import prompt_text
 from finslm.jsonl import read_jsonl, write_jsonl
-from finslm.merge import merge_adapter
+from finslm.merge import merge_adapter, merge_peft_adapter
 
 NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
 PROBE = "What is 12% of 250? Reply with the number only."
@@ -70,7 +70,10 @@ class FoundryRun:
     def merge_and_stage(self) -> None:
         cfg = self.cfg
         if not (Path(cfg["merged_dir"]) / "config.json").exists():
-            merge_adapter(cfg["base_model_hf"], cfg["adapter_dir"], cfg["merged_dir"])
+            if (Path(cfg["adapter_dir"]) / "adapter_model.safetensors").exists():  # TRL and PEFT adapters
+                merge_peft_adapter(cfg["adapter_dir"], cfg["merged_dir"])
+            else:
+                merge_adapter(cfg["base_model_hf"], cfg["adapter_dir"], cfg["merged_dir"])
         dst = Path(cfg["upload_dir"])
         dst.mkdir(parents=True, exist_ok=True)
         for f in Path(cfg["merged_dir"]).iterdir():
@@ -203,9 +206,9 @@ class FoundryRun:
         # With thinking on, vLLM's reasoning parser can put the whole reply in the reasoning field.
         return (out or reasoning.strip()), time.time() - started
 
-    def score_finqa(self, conn):
+    def score_finqa(self, conn, eval_set: str):
         task = self.task
-        rows = eval_rows(task, "dev")
+        rows = eval_rows(task, eval_set)
 
         def one(row):
             out, secs = self.ask(conn, prompt_text(row, task["instruction"]))
@@ -214,7 +217,8 @@ class FoundryRun:
 
         with ThreadPoolExecutor(self.cfg["request_concurrency"]) as pool:
             results = list(pool.map(one, rows))
-        write_jsonl(self.out / f"finqa_foundry_{self.cfg['run_label']}.jsonl", results)
+        suffix = "" if eval_set == "dev" else f"_{eval_set}"
+        write_jsonl(self.out / f"finqa_foundry_{self.cfg['run_label']}{suffix}.jsonl", results)
         return results
 
     def ask_letters(self, conn, content: str, n: int):
@@ -290,9 +294,13 @@ class FoundryRun:
                 metrics, results = self.score_decision(conn)
                 summary = f"Decision test foundry ({accelerator}, {cfg['sku']}): {metrics}"
             else:
-                results = self.score_finqa(conn)
-                split = self.task["eval_sets"]["dev"]["split"]
-                summary = summary_line(split, f"foundry ({accelerator}, {cfg['sku']})", results)
+                lines, results = [], []
+                for eval_set in cfg.get("finqa_eval_sets", ["dev"]):
+                    scored = self.score_finqa(conn, eval_set)
+                    split = self.task["eval_sets"][eval_set]["split"]
+                    lines.append(summary_line(split, f"foundry ({accelerator}, {cfg['sku']})", scored))
+                    results += scored
+                summary = "; ".join(lines)
             summary += (
                 f", median latency {statistics.median(r['latency_s'] for r in results):.2f} s, "
                 f"provisioning {provision_s / 60:.1f} min, scoring {(time.time() - live_from) / 60:.1f} min, {mode}"
