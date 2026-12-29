@@ -55,6 +55,8 @@ What the runs taught:
 - **Self-distillation holds level but does not climb.** Training on the base model's own correct answers stays within a few points of base.
 - **On-policy distillation needs a small learning rate.** The ATOD run ([arXiv 2606.27814](https://arxiv.org/abs/2606.27814)), with the 0.8B sampling and the 4B scoring every token plus a correctness reward, collapsed within seven steps at a learning rate of 2e-5, twenty times the paper's.
 
+**The same-budget 0.8B ATOD model was deployed on Microsoft Foundry** with bring-your-own-weights on managed compute (A100 80GB) and scored **247/400 from the live endpoint** (dev 66/100, test 181/300, median latency 1.2 s), against 244 locally; the endpoint and the Mac give the same text on 198 of the 400 questions, and the rest differ by vLLM against MLX numerics (8 questions right only on Foundry, 5 only locally). Qwen3.5-0.8B's chat template leaves thinking off by default, so the endpoint ran without thinking like the local evaluation. The deployment existed for about 30 minutes and was deleted with its model version afterwards, see [`results/foundry_results_finqa_atod08.txt`](results/foundry_results_finqa_atod08.txt).
+
 Two 4B fine-tunes were deployed on Microsoft Foundry managed compute (A100 80GB), answered the dev questions from the live endpoint and were deleted afterwards: the first supervised fine-tune scored 30/100 (37 locally) and the first self-distilled model 49/100 (69 locally), see [`results/foundry_results.txt`](results/foundry_results.txt) and [`results/foundry_results_distill.txt`](results/foundry_results_distill.txt). The endpoint served with thinking on, and 24 of the self-distilled model's endpoint answers had no parsable number.
 
 ## Training Qwen3.5 on a Mac
@@ -128,6 +130,7 @@ Every evaluation writes `outputs/<prefix>_<label>.jsonl`; dev scores print as `F
 | 0.8B, ATOD from Qwen3.5-9B, same budget (A100) | `finslm train atod configs/finqa/atod-qwen3.5-0.8b-same-budget.yaml`; then merge and evaluate as above with `--label atodfair08` |
 | 0.8B, ATOD from Qwen3.5-9B, 200 steps (A100) | `finslm train atod configs/finqa/atod-qwen3.5-0.8b.yaml`; then merge and evaluate as above with `--label atod08` |
 | 0.8B, single-turn ATOD on the Mac | `finslm train atod-mlx configs/finqa/atod-mlx-qwen3.5-0.8b.yaml`; `finslm eval finqa configs/finqa/qwen3.5-0.8b.yaml --adapter outputs/finqa_atod_adapter --label atod` |
+| 0.8B ATOD on Foundry | `finslm deploy foundry configs/foundry/finqa-atod-qwen3.5-0.8b.yaml` |
 | 4B fine-tunes on Foundry | `finslm deploy foundry configs/foundry/finqa-sft-qwen3.5-4b.yaml` and `configs/foundry/finqa-self-round1-qwen3.5-4b.yaml` |
 
 The 4B GPU runs (`configs/finqa/grpo-qwen3.5-4b.yaml`, `atod-qwen3.5-4b.yaml`) were stopped early in favour of the 0.8B, and the MLX GRPO run (`configs/finqa/grpo-mlx-qwen3.5-4b.yaml`) was too slow on the Mac, so they have no results.
