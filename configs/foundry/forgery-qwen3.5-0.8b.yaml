@@ -1,0 +1,20 @@
+# The Qwen3.5-0.8B document forgery detector, scored tile by tile on DocTwin-Bench test pages through the live endpoint
+# and compared page by page with the local vLLM scores of the same checkpoint.
+extends: base.yaml
+task: forgery
+task_config: configs/forgery/qwen3.5-0.8b.yaml
+base_model_hf: Qwen/Qwen3.5-0.8B
+base_model_id: azureml://registries/azure-huggingface/models/qwen--qwen3.5-0.8b/versions/5
+adapter_dir: outputs/forgery_adapter
+merged_dir: outputs/forgery_merged
+upload_dir: outputs/forgery_upload
+model_name: qwen35-08b-doc-forgery
+model_version: "1"
+run_label: forgery_qwen
+deployment_name: qwen35-08b-doc-forgery
+templates:
+  - accelerator: A100_80GB
+    template: azureml://registries/azure-huggingface/deploymenttemplates/qwen--qwen3-5-0-8b--256k-nvidia-a100/labels/latest
+model_marker: outputs/foundry_model_registered_forgery
+top_logprobs: 20
+request_concurrency: 16

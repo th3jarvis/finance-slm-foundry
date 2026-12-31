@@ -1,0 +1,8 @@
+# The Qwen3.5-0.8B document forgery detector (checkpoint 3200), scored on DocTwin-Bench pages through the live Foundry
+# endpoint. Paths are relative to the repository root.
+# DocTwin-Bench as unpacked by its setup_data.sh (only the corpora listed below are needed).
+bench_root: data/doctwin_bench
+# The local vLLM test run of the same checkpoint: page metadata, labels and the reference score for every page.
+reference_results: outputs/runpod/forgery/out_eval/results_rerun_c3200.json
+# Test pages from these source corpora are sent to the endpoint (every generator and edit setting is present in both).
+sources: [cord, wildreceipt]

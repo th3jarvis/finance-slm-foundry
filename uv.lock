@@ -847,6 +847,7 @@ dependencies = [
 azure = [
     { name = "azure-identity" },
     { name = "azure-mgmt-cognitiveservices" },
+    { name = "pillow" },
 ]
 dev = [
     { name = "pytest" },
@@ -888,6 +889,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "openai", specifier = ">=3.76.1" },
     { name = "peft", marker = "extra == 'gpu'", specifier = "==0.22.0" },
+    { name = "pillow", marker = "extra == 'azure'" },
     { name = "pillow", marker = "extra == 'mlx'" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pyyaml" },

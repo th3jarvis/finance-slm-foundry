@@ -39,6 +39,7 @@ gpu = [
 azure = [
     "azure-identity>=1.27.1",
     "azure-mgmt-cognitiveservices==15.0.0b2",
+    "pillow",
 ]
 dev = [
     "pytest>=8",
