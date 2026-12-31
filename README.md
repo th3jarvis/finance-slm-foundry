@@ -1,13 +1,26 @@
-<h1 align="center">Small finance language models on Microsoft Foundry</h1>
+<div align="center">
 
-<p align="center">Three Qwen3.5-0.8B models trained on a Mac or a rented GPU and served with bring-your-own-weights: document forgery detection, typed finance decisions and FinQA arithmetic.</p>
+<h1>Small finance language models on Microsoft Foundry</h1>
 
-<p align="center">
-  <a href="https://medium.com/data-science-collective/i-fine-tuned-a-0-8b-model-to-catch-forged-receipts-and-deployed-it-on-microsoft-foundry-39a74cd4546d">Forgery write-up</a> &nbsp;|&nbsp;
-  <a href="https://medium.com/data-science-collective/a-0-8b-model-that-answers-finance-questions-with-honest-probabilities-on-microsoft-foundry-b91a42543bd1">Decision write-up</a> &nbsp;|&nbsp;
-  <a href="https://huggingface.co/bha6kar">Models</a> &nbsp;|&nbsp;
-  <a href="results/">Results</a>
+<p><b>Three Qwen3.5-0.8B models for finance work, trained on a Mac with MLX or on one rented GPU, then served on Microsoft Foundry with bring-your-own-weights and scored from the live endpoint.</b></p>
+
+<p>
+  <a href="https://medium.com/data-science-collective/i-fine-tuned-a-0-8b-model-to-catch-forged-receipts-and-deployed-it-on-microsoft-foundry-39a74cd4546d"><img src="https://img.shields.io/badge/Medium-forgery%20write--up-000000?style=for-the-badge&logo=medium&logoColor=white" alt="Medium: forgery write-up"></a>
+  <a href="https://medium.com/data-science-collective/a-0-8b-model-that-answers-finance-questions-with-honest-probabilities-on-microsoft-foundry-b91a42543bd1"><img src="https://img.shields.io/badge/Medium-decision%20write--up-000000?style=for-the-badge&logo=medium&logoColor=white" alt="Medium: decision write-up"></a>
+  <a href="https://huggingface.co/bha6kar"><img src="https://img.shields.io/badge/Hugging%20Face-models-FFD21E?style=for-the-badge&logo=huggingface&logoColor=white" alt="Hugging Face: models"></a>
+  <a href="results/"><img src="https://img.shields.io/badge/Results-every%20number-257de0?style=for-the-badge" alt="Results: every number"></a>
 </p>
+
+<p>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="python: 3.12"></a>
+  <a href="https://github.com/ml-explore/mlx"><img src="https://img.shields.io/badge/MLX-Apple%20Silicon-000000?style=flat-square&logo=apple&logoColor=white" alt="MLX: Apple Silicon"></a>
+  <a href="#running-it"><img src="https://img.shields.io/badge/Microsoft%20Foundry-BYOW-0078D4?style=flat-square" alt="Microsoft Foundry: BYOW"></a>
+  <a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/badge/deps-uv-DE5FE9?style=flat-square&logo=uv&logoColor=white" alt="deps: uv"></a>
+  <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-tests-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="CI: tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-yellow?style=flat-square" alt="licence: MIT"></a>
+</p>
+
+</div>
 
 <p align="center"><img src="assets/banner.png" width="100%" alt="finance-slm-foundry banner"></p>
 
@@ -18,6 +31,44 @@ Small language models for finance, trained locally on Apple Silicon with [MLX](h
 3. **Document forgery detection.** A Qwen3.5-0.8B vision model that says whether text on a scanned receipt, invoice or form has been altered with an AI image editor.
 
 Every number below comes from the files in [`results/`](results/).
+
+- **Three models, all served on Microsoft Foundry.** Each was merged, registered with bring-your-own-weights, deployed on managed compute (A100 80GB), scored from the live endpoint and then deleted.
+- **Document forgery detection.** Macro AUC 0.966 on 5,985 DocTwin test pages against 0.511 for the untrained model; the Foundry endpoint gave 0.968, the same as the local run on those 1,627 pages.
+- **Typed finance decisions.** 81.7% question accuracy with an ECE of 0.026, level with the 3.8B Phi-4-mini (81.6%); 81.6% from the live endpoint.
+- **FinQA arithmetic.** GRPO took the 0.8B model from 203 to 240 of 400, on-policy distillation from Qwen3.5-9B to 244 (247 from the endpoint). Nothing beat the Qwen3.5-4B base at 289.
+- **Honest about failures.** A silent no-op LoRA merge, teacher distillation that copied style rather than skill, and an on-policy run that collapsed are all written up below.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Data<br>synthetic finance records<br>DocTwin page tiles<br>FinQA questions"]:::data --> B["Train<br>MLX LoRA on a Mac<br>GRPO / ATOD on one A100"]:::train
+    B --> C["Score locally<br>results/"]:::score
+    B --> D["Merge LoRA into weights<br>fail on any unmatched module"]:::train
+    D --> E["Register on Microsoft Foundry<br>bring-your-own-weights"]:::azure
+    E --> F["Managed compute<br>A100 80GB"]:::azure
+    F --> G["Score the live endpoint<br>log-probabilities or text"]:::score
+    G --> H["Delete deployment"]:::azure
+    classDef data fill:#e8f1fd,stroke:#257de0,color:#0b1020
+    classDef train fill:#fff1e8,stroke:#f47230,color:#0b1020
+    classDef azure fill:#0078d4,stroke:#004e8c,color:#ffffff
+    classDef score fill:#e9f8ef,stroke:#2ea043,color:#0b1020
+```
+
+<p align="center"><em>Every model follows the same path: train off Azure, merge and check the weights, then serve on Foundry only long enough to score it.</em></p>
+
+## Contents
+
+- [Architecture](#architecture)
+- [Decision model](#decision-model)
+- [Document forgery detection](#document-forgery-detection)
+- [FinQA](#finqa)
+- [Training Qwen3.5 on a Mac](#training-qwen35-on-a-mac)
+- [Layout](#layout)
+- [Running it](#running-it)
+- [Development](#development)
+- [Citation](#citation)
+- [Licence](#licence)
 
 ## Decision model
 
@@ -174,6 +225,19 @@ uv run pytest
 ```
 
 The tests cover the pure logic (prompts, answer parsing and tolerance scoring, decision metrics, config inheritance, the ATOD schedule) and import no MLX, torch, vLLM or Azure modules, so they run anywhere. CI runs the same four commands on Ubuntu with Python 3.12.
+
+## Citation
+
+If this work is useful to you, please cite the repository:
+
+```bibtex
+@misc{saikia2026_finance_slm_foundry,
+  author       = {Bhaskar Saikia},
+  title        = {Small finance language models on Microsoft Foundry},
+  year         = {2026},
+  howpublished = {\url{https://github.com/th3jarvis/finance-slm-foundry}}
+}
+```
 
 ## Licence
 
