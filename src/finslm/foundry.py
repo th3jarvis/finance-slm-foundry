@@ -1,10 +1,12 @@
 """finslm deploy foundry: merge an adapter, register it on Microsoft Foundry with bring-your-own-weights, deploy it on
-managed compute, score the live endpoint (the configured FinQA eval sets or the decision test set), then delete the
-deployment and the model version. Creates billable resources; the finally block always deletes them.
+managed compute, score the live endpoint (the configured FinQA eval sets, the decision test set or forgery test pages),
+then delete the deployment and the model version. Creates billable resources; the finally block always deletes them.
 
 The subscription comes from AZURE_SUBSCRIPTION_ID when the config leaves it empty, and AZURE_RESOURCE_GROUP overrides
 the configured resource group."""
 
+import base64
+import io
 import json
 import math
 import os
@@ -20,6 +22,7 @@ from azure.core.exceptions import HttpResponseError
 from azure.identity import AzureCliCredential
 from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
 from openai import OpenAI
+from PIL import Image
 
 from finslm.config import load_config
 from finslm.decision.metrics import expected_calibration_error, record_accuracy
@@ -27,11 +30,22 @@ from finslm.decision.prompts import LETTERS, prompt_content, question_options, q
 from finslm.finqa.data import eval_rows
 from finslm.finqa.evaluate import score_rows, summary_line
 from finslm.finqa.prompts import prompt_text
+from finslm.forgery.metrics import auc
+from finslm.forgery.tiles import PROMPT as FORGERY_PROMPT
+from finslm.forgery.tiles import tile_boxes, yes_probability
 from finslm.jsonl import read_jsonl, write_jsonl
 from finslm.merge import merge_adapter, merge_peft_adapter
 
 NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
 PROBE = "What is 12% of 250? Reply with the number only."
+
+Image.MAX_IMAGE_PIXELS = None
+
+
+def png_data_url(img) -> str:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")  # lossless, so the endpoint sees the same pixels as the local run
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
 def log(msg: str) -> None:
@@ -280,6 +294,78 @@ class FoundryRun:
         )
         return metrics, rows
 
+    def ask_tile(self, conn, tile) -> tuple[float, float]:
+        """P(yes) for one tile, from the first answer token's top log-probabilities."""
+        oa, extra = conn
+        started = time.time()
+        r = oa.chat.completions.create(
+            model=self.cfg["deployment_name"],
+            messages=[{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": png_data_url(tile)}},
+                {"type": "text", "text": FORGERY_PROMPT},
+            ]}],
+            temperature=0,
+            max_tokens=1,
+            logprobs=True,
+            top_logprobs=self.cfg["top_logprobs"],
+            extra_body=extra or None,
+        )  # fmt: skip
+        lp = r.choices[0].logprobs
+        if lp and lp.content:
+            top = {c.token: math.exp(c.logprob) for c in lp.content[0].top_logprobs}
+        else:  # no log-probabilities returned: fall back to the answered word
+            top = {(r.choices[0].message.content or "").strip(): 1.0}
+        return yes_probability(top), time.time() - started
+
+    def score_forgery(self, conn):
+        """Scores every test page from the configured corpora tile by tile and compares each page with the local vLLM
+        score of the same checkpoint."""
+        task = self.task
+        pages = [
+            r for r in json.loads(Path(task["reference_results"]).read_text()) if r["source_dataset"] in task["sources"]
+        ]
+        root = Path(task["bench_root"]) / "doctwin_data"
+        missing = [r["path"] for r in pages if not (root / r["path"]).is_file()]
+        assert not missing, f"{len(missing)} pages are not on disk, for example {missing[0]}"
+
+        def one(r):
+            img = Image.open(root / r["path"]).convert("RGB")
+            tiles = [self.ask_tile(conn, img.crop(b)) for b in tile_boxes(*img.size)]
+            score = max(p for p, _ in tiles)
+            return {
+                "id": r["id"],
+                "label": r["label"],
+                "setting": r["setting"],
+                "generator": r.get("generator"),
+                "source": r["source_dataset"],
+                "tiles": len(tiles),
+                "score": round(score, 6),
+                "local_score": r["score"],
+                "latency_s": round(statistics.median(s for _, s in tiles), 3),
+            }
+
+        with ThreadPoolExecutor(self.cfg["request_concurrency"]) as pool:
+            rows = list(pool.map(one, pages))
+        write_jsonl(self.out / f"forgery_foundry_{self.cfg['run_label']}.jsonl", rows)
+        labels = [x["label"] for x in rows]
+        diffs = np.abs(np.array([x["score"] - x["local_score"] for x in rows]))
+        same_call = np.mean([(x["score"] >= 0.5) == (x["local_score"] >= 0.5) for x in rows])
+        cells = []
+        genuine = [x for x in rows if not x["label"]]
+        for setting in sorted({x["setting"] for x in rows if x["label"]}):
+            for gen in sorted({x["generator"] for x in rows if x["label"]}):
+                fakes = [x for x in rows if x["label"] and x["setting"] == setting and x["generator"] == gen]
+                cell = genuine + fakes
+                cells.append(f"{setting} {gen} {auc([x['label'] for x in cell], [x['score'] for x in cell]):.4f}")
+        metrics = (
+            f"AUC {auc(labels, [x['score'] for x in rows]):.4f} (local vLLM on the same pages "
+            f"{auc(labels, [x['local_score'] for x in rows]):.4f}), {len(rows)} pages, "
+            f"{sum(x['tiles'] for x in rows)} tiles, page score gap to local median {np.median(diffs):.4f} "
+            f"max {diffs.max():.4f}, same yes or no call at 0.5 on {same_call:.1%} of pages; per cell "
+            + ", ".join(cells)
+        )
+        return metrics, rows
+
     def run(self) -> None:
         cfg = self.cfg
         self.merge_and_stage()
@@ -293,6 +379,9 @@ class FoundryRun:
             if cfg["task"] == "decision":
                 metrics, results = self.score_decision(conn)
                 summary = f"Decision test foundry ({accelerator}, {cfg['sku']}): {metrics}"
+            elif cfg["task"] == "forgery":
+                metrics, results = self.score_forgery(conn)
+                summary = f"Forgery test foundry ({accelerator}, {cfg['sku']}): {metrics}"
             else:
                 lines, results = [], []
                 for eval_set in cfg.get("finqa_eval_sets", ["dev"]):

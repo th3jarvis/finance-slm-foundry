@@ -39,6 +39,7 @@ gpu = [
 azure = [
     "azure-identity>=1.27.1",
     "azure-mgmt-cognitiveservices==15.0.0b2",
+    "pillow",
 ]
 dev = [
     "pytest>=8",
@@ -63,6 +64,8 @@ conflicts = [[{ extra = "mlx" }, { extra = "gpu" }]]
 line-length = 120
 target-version = "py312"
 src = ["src", "tests"]
+# The forgery GPU scripts are kept exactly as they ran on the pod.
+extend-exclude = ["scripts/forgery"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

@@ -1,0 +1,35 @@
+scoring 5985 table rows listed in eval/core_nodocile.txt
+
+====================================================================================
+  base08_detect   [MLLM / VQA, task detect]
+====================================================================================
+  rows 5985   negatives orig:1042, resample1024:545   cells 6
+
+  DETECTION per cell: SECONDARY for this family. AUC ranks a self-reported 0-100 probability;
+  the DECISION table below is what the model actually did. (rule R1: each cell vs the twins of its OWN pages)
+  cell                   pages     AUC           95% CI  winrate  TPR@1%  TPR@5%     EER    Δp50
+  ----------------------------------------------------------------------------------------------
+  F1/flux2-klein           445  0.4825  [0.4705,0.4941]   0.4292     0.9     4.0  0.5292  0.0000 ~
+  F1/qwen-image-edit       482  0.5625  [0.5430,0.5824]   0.6380     0.6     4.8  0.4336  0.0246 ~
+  F2/flux2-klein          1003  0.5041  [0.4995,0.5090]   0.5135     1.5     5.6  0.4980  0.0000
+  F2/qwen-image-edit       979  0.5066  [0.5020,0.5112]   0.5317     1.5     4.8  0.5010  0.0000
+  F3/flux2-klein           744  0.5079  [0.5021,0.5142]   0.5289     1.1     5.4  0.4953  0.0000
+  F3/qwen-image-edit       745  0.5027  [0.4970,0.5090]   0.4966     0.8     5.0  0.4886  0.0000
+  ~ = twin is resolution-matched, not pixel-identical (F1/regen). Not the same construction as F2/F3.
+
+  DECISION at the model's OWN threshold (verdict, or score>0.5 when there is none)
+  cell                       acc    prec  recall      F1     FPR     TP     FP     FN     TN distinct
+  -----------------------------------------------------------------------------------------------------
+  F1/flux2-klein          0.5011  0.5070  0.0809  0.1395  0.0787     36     35    409    410       23
+  F1/qwen-image-edit      0.5073  0.5432  0.0913  0.1563  0.0768     44     37    438    445       23
+  F2/flux2-klein          0.5005  0.5027  0.0927  0.1566  0.0917     93     92    910    911       24
+  F2/qwen-image-edit      0.5015  0.5083  0.0940  0.1586  0.0909     92     89    887    890       24
+  F3/flux2-klein          0.4973  0.4853  0.0887  0.1500  0.0941     66     70    678    674       25
+  F3/qwen-image-edit      0.4987  0.4921  0.0832  0.1424  0.0859     62     64    683    681       24
+  only 23 distinct score values in the thinnest cell: this is a VQA arm reporting its own
+      coarse probability, so its ROC has few operating points and the AUC above is partly decided
+      by tie-breaking. The row above is what the model actually did; read that first.
+  MACRO over 6 cells   AUC mean 0.5111   worst cell 0.4825
+  micro-pooled AUC 0.5093 (n=8796): composition-dependent, report once and label it
+
+  CALIBRATION  ECE 0.4053

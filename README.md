@@ -1,9 +1,10 @@
 # finance-slm-foundry
 
-Small language models for finance, trained locally on Apple Silicon with [MLX](https://github.com/ml-explore/mlx) and deployed on Microsoft Foundry with bring-your-own-weights. Two tracks live here:
+Small language models for finance, trained locally on Apple Silicon with [MLX](https://github.com/ml-explore/mlx) or on a rented GPU, and deployed on Microsoft Foundry with bring-your-own-weights. Three tracks live here:
 
 1. **Finance decision model.** A Qwen3.5-0.8B model that reads a finance record (card transaction, supplier invoice, expense claim or earnings update) and answers typed questions as a probability over fixed options.
 2. **FinQA reasoning.** Attempts to beat Qwen3.5-4B on [FinQA](https://github.com/czyssrs/FinQA) numerical questions with fine-tuning, self-distillation, teacher distillation and on-policy distillation.
+3. **Document forgery detection.** A Qwen3.5-0.8B vision model that says whether text on a scanned receipt, invoice or form has been altered with an AI image editor.
 
 Every number below comes from the files in [`results/`](results/).
 
@@ -25,6 +26,21 @@ Per workflow, the tuned 0.8B model scores 87% on card transactions, 77% on suppl
 The tuned Qwen3.5-0.8B model was merged, registered on Microsoft Foundry with bring-your-own-weights, deployed on managed compute (one A100 80GB) and asked all 1,600 test questions through the live endpoint, reading the option probabilities from the returned log-probabilities. It scored **81.6% question accuracy** (81.7% locally), 47.3% whole-record accuracy (47.8% locally) and an ECE of 0.016, with a median of 0.17 s per request. The deployment and model version were deleted afterwards. Soft loss is not comparable with the local figure, because options outside the 20 returned log-probabilities count as zero. See [`results/foundry_results_decision_qwen.txt`](results/foundry_results_decision_qwen.txt). Phi-4-mini is not in Foundry's catalogue of base models for bring-your-own-weights, so that adapter is published on Hugging Face only.
 
 The idea of a small typed-decision model with soft labels was inspired by [mrm8488/Qwen3.5-0.8B-ft-decision-8k](https://huggingface.co/mrm8488/Qwen3.5-0.8B-ft-decision-8k); the data, workflows and training code here are separate.
+
+## Document forgery detection
+
+Trained and tested on [DocTwin](https://github.com/UCSB-AI/DocTwin), where every forged page has its genuine twin. Each page is cut into overlapping 768 px tiles at full resolution, the model answers yes or no for each tile, and the page score is the highest P(yes). Training used 55,041 tiles from 1,826 DocTwin-Train pages, with LoRA on the language model and the vision encoder, on one RunPod A100. Every training forgery came from one editing model (flux2-klein); qwen-image-edit is held out. The checkpoint was chosen on validation pages only, and the test set was scored once.
+
+| Model | Macro AUC | Worst cell | F1 / F2 / F3 qwen-image-edit (unseen) |
+| --- | --- | --- | --- |
+| Qwen3.5-0.8B base | 0.511 | 0.483 | |
+| **Qwen3.5-0.8B tuned** | **0.966** | **0.946** | 0.978 / 0.946 / 0.978 |
+
+5,985 DocTwin-Bench test pages (DocILE pages excluded, as they are not redistributed). The base row asks DocTwin's whole-page question rather than using tiles, so it shows what the untrained model does, not the same method without training. The tuned model ranks well but its probabilities are less well calibrated (ECE 0.076), and it does not locate the edit. See [`results/forgery_tiles_qwen3.5-0.8b_test_results.txt`](results/forgery_tiles_qwen3.5-0.8b_test_results.txt) and, for the base row, [`results/forgery_base_qwen3.5-0.8b_test_results.txt`](results/forgery_base_qwen3.5-0.8b_test_results.txt). The adapter is published at [bha6kar/Qwen3.5-0.8B-doc-forgery-detect](https://huggingface.co/bha6kar/Qwen3.5-0.8B-doc-forgery-detect), and the training scripts are in [`scripts/forgery/`](scripts/forgery/).
+
+### Deployed on Microsoft Foundry
+
+The tuned model was merged, registered on Microsoft Foundry with bring-your-own-weights and deployed on managed compute (one A100 80GB). The 1,627 test pages from the CORD and WildReceipt sources (12,869 tiles, every generator and edit setting) were sent through the live endpoint as images, reading P(yes) from the returned log-probabilities. It scored an **AUC of 0.968**, against 0.968 for the local vLLM run on the same pages; the median page score differed from the local one by less than 0.0001 (largest gap 0.031), and every page got the same yes or no call at 0.5. Median latency was 0.38 s per tile. The deployment and model version were deleted afterwards. See [`results/foundry_results_forgery_qwen.txt`](results/foundry_results_forgery_qwen.txt).
 
 ## FinQA
 
@@ -74,7 +90,9 @@ Qwen3.5 mixes full attention with gated delta (linear attention) layers. The fus
 | `src/finslm/train/` | `mlx_lm.lora` wrapper, GRPO and ATOD in MLX, GRPO and ATOD with TRL and vLLM |
 | `src/finslm/backends/` | MLX and vLLM helpers |
 | `src/finslm/merge.py` | Folds an MLX LoRA adapter into Hugging Face weights |
-| `src/finslm/foundry.py` | Merge, register, deploy on Foundry, score the live endpoint (FinQA or decision), delete |
+| `src/finslm/forgery/` | Tiling, prompt and P(yes) for the forgery detector |
+| `src/finslm/foundry.py` | Merge, register, deploy on Foundry, score the live endpoint (FinQA, decision or forgery), delete |
+| `scripts/forgery/` | The GPU scripts that trained and tested the forgery detector |
 | `configs/` | One YAML file per experiment; shared settings sit in each folder's `base.yaml` |
 | `tests/` | Unit tests for the pure logic |
 | `results/` | The scores quoted in this README |
