@@ -1,5 +1,5 @@
+from finslm.forgery.metrics import auc
 from finslm.forgery.tiles import TILE, tile_boxes, yes_probability
-from finslm.foundry import auc
 
 
 def test_tiles_cover_the_page():
