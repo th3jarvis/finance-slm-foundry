@@ -25,6 +25,8 @@ Per workflow, the tuned 0.8B model scores 87% on card transactions, 77% on suppl
 
 The tuned Qwen3.5-0.8B model was merged, registered on Microsoft Foundry with bring-your-own-weights, deployed on managed compute (one A100 80GB) and asked all 1,600 test questions through the live endpoint, reading the option probabilities from the returned log-probabilities. It scored **81.6% question accuracy** (81.7% locally), 47.3% whole-record accuracy (47.8% locally) and an ECE of 0.016, with a median of 0.17 s per request. The deployment and model version were deleted afterwards. Soft loss is not comparable with the local figure, because options outside the 20 returned log-probabilities count as zero. See [`results/foundry_results_decision_qwen.txt`](results/foundry_results_decision_qwen.txt). Phi-4-mini is not in Foundry's catalogue of base models for bring-your-own-weights, so that adapter is published on Hugging Face only.
 
+The idea of a small typed-decision model with soft labels was inspired by [mrm8488/Qwen3.5-0.8B-ft-decision-8k](https://huggingface.co/mrm8488/Qwen3.5-0.8B-ft-decision-8k); the data, workflows and training code here are separate.
+
 ## Document forgery detection
 
 Trained and tested on [DocTwin](https://github.com/UCSB-AI/DocTwin), where every forged page has its genuine twin. Each page is cut into overlapping 768 px tiles at full resolution, the model answers yes or no for each tile, and the page score is the highest P(yes). Training used 55,041 tiles from 1,826 DocTwin-Train pages, with LoRA on the language model and the vision encoder, on one RunPod A100. Every training forgery came from one editing model (flux2-klein); qwen-image-edit is held out. The checkpoint was chosen on validation pages only, and the test set was scored once.
