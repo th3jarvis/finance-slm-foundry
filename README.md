@@ -1,4 +1,15 @@
-# finance-slm-foundry
+<h1 align="center">Small finance language models on Microsoft Foundry</h1>
+
+<p align="center">Three Qwen3.5-0.8B models trained on a Mac or a rented GPU and served with bring-your-own-weights: document forgery detection, typed finance decisions and FinQA arithmetic.</p>
+
+<p align="center">
+  <a href="https://medium.com/data-science-collective/i-fine-tuned-a-0-8b-model-to-catch-forged-receipts-and-deployed-it-on-microsoft-foundry-39a74cd4546d">Forgery write-up</a> &nbsp;|&nbsp;
+  <a href="https://medium.com/data-science-collective/a-0-8b-model-that-answers-finance-questions-with-honest-probabilities-on-microsoft-foundry-b91a42543bd1">Decision write-up</a> &nbsp;|&nbsp;
+  <a href="https://huggingface.co/bha6kar">Models</a> &nbsp;|&nbsp;
+  <a href="results/">Results</a>
+</p>
+
+<p align="center"><img src="assets/banner.png" width="100%" alt="finance-slm-foundry banner"></p>
 
 Small language models for finance, trained locally on Apple Silicon with [MLX](https://github.com/ml-explore/mlx) or on a rented GPU, and deployed on Microsoft Foundry with bring-your-own-weights. Three tracks live here:
 
